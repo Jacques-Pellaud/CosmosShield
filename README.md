@@ -43,7 +43,7 @@ Contrairement aux applications classiques :
 - **Bilan du Matin interactif** : rituel de réveil pour évaluer la qualité de son sommeil (curseur d'heures) et valider la veille (*journée 100% Clean*).
 
 ### 📚 Quête Lecture (onglet Lecture)
-- **Étagère multi-livres** : plusieurs livres en parallèle (3-4 ou plus), chacun représenté par une planète ; pause, abandon et reprise sans pénalité.
+- **Étagère multi-livres** : plusieurs livres en parallèle (3-4 ou plus), chacun représenté par une planète ou par la **photo de sa couverture** (appareil photo ou galerie, recadrée et réduite localement, sans permission caméra) ; pause, abandon et reprise sans pénalité.
 - **Sessions chronométrées** avec pause/reprise (la session survit à la fermeture de l'app), page de départ et d'arrivée, ou enregistrement manuel d'une session oubliée.
 - **XP et niveaux** : 2 XP par minute + 5 XP par page (pages créditées plafonnées à un rythme plausible), +100 XP quand un livre est terminé.
 - **Objectif quotidien** réglable (10/15/30 min), série de jours de lecture, constellation des livres terminés.

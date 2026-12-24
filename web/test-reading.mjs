@@ -20,10 +20,10 @@ function extract(name) {
   }
   throw new Error(`fonction ${name} non fermée`);
 }
-const code = ['getDateKey', 'computeReadingXp', 'readingLevelInfo', 'readingKeyOffset', 'readingStreak']
+const code = ['getDateKey', 'computeReadingXp', 'readingLevelInfo', 'readingKeyOffset', 'readingStreak', 'coverCropRect']
   .map(extract).join('\n');
-const { computeReadingXp, readingLevelInfo, readingStreak } =
-  new Function(`${code}; return { computeReadingXp, readingLevelInfo, readingStreak };`)();
+const { computeReadingXp, readingLevelInfo, readingStreak, coverCropRect } =
+  new Function(`${code}; return { computeReadingXp, readingLevelInfo, readingStreak, coverCropRect };`)();
 
 // XP : 2/min + 5/page, pages créditées plafonnées à 3/min (min 10), +100 si livre fini.
 assert.equal(computeReadingXp(15, 10, false), 15 * 2 + 10 * 5);
@@ -49,9 +49,14 @@ assert.equal(readingStreak(sess('2026-12-22', '2026-12-24', '2026-12-25'), '2026
 assert.equal(readingStreak(sess('2026-12-31', '2027-01-01'), '2027-01-01'), 2, 'passage d\'année');
 assert.equal(readingStreak(sess('2026-12-25', '2026-12-25'), '2026-12-25'), 1, 'doublons ignorés');
 
+// Recadrage couverture 2:3 centré, photo paysage ou portrait.
+assert.deepEqual(coverCropRect(3000, 2000), { x: 834, y: 0, w: 1333, h: 2000 });
+assert.deepEqual(coverCropRect(2000, 3000), { x: 0, y: 0, w: 2000, h: 3000 });
+assert.deepEqual(coverCropRect(1000, 1000), { x: 167, y: 0, w: 667, h: 1000 });
+
 // Garde-fous d'intégration dans la page.
 for (const needle of ['id="tab-reading"', 'id="nav-reading"', 'id="book-modal"',
-  'id="finish-reading-modal"', 'id="manual-session-modal"', 'renderReading()']) {
+  'id="finish-reading-modal"', 'id="manual-session-modal"', 'renderReading()', 'id="book-cover-input"', 'onCoverSelected', 'bookVisual']) {
   assert(html.includes(needle), `${needle} manquant dans index.html`);
 }
 
