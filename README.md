@@ -42,6 +42,13 @@ Contrairement aux applications classiques :
 - **Traqueurs de Détox & Sobriété** : chronomètres d'abstinence en temps réel pour vaincre les addictions (écrans, pornographie, malbouffe, stimulants...) avec gestion des rechutes.
 - **Bilan du Matin interactif** : rituel de réveil pour évaluer la qualité de son sommeil (curseur d'heures) et valider la veille (*journée 100% Clean*).
 
+### 📚 Quête Lecture (onglet Lecture)
+- **Étagère multi-livres** : plusieurs livres en parallèle (3-4 ou plus), chacun représenté par une planète ; pause, abandon et reprise sans pénalité.
+- **Sessions chronométrées** avec pause/reprise (la session survit à la fermeture de l'app), page de départ et d'arrivée, ou enregistrement manuel d'une session oubliée.
+- **XP et niveaux** : 2 XP par minute + 5 XP par page (pages créditées plafonnées à un rythme plausible), +100 XP quand un livre est terminé.
+- **Objectif quotidien** réglable (10/15/30 min), série de jours de lecture, constellation des livres terminés.
+- Une session d'au moins 10 minutes coche automatiquement l'habitude « Lecture » du jour si elle est activée.
+
 ### 🫁 2. Breath Gate (Sas d'Interception Conscient)
 Dès qu'une application ciblée (Instagram, TikTok, YouTube, X, Reddit...) est ouverte :
 - Cosmos Shield passe instantanément au premier plan.
