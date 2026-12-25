@@ -620,6 +620,21 @@
           <p id="screentime-status" class="text-[11px] cs-text-dim mt-2">Collecte automatique active en arrière-plan</p>
         </div>
 
+
+        <!-- Carte Quête Lecture -->
+        <div class="cs-card rounded-2xl p-4 flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] transition" onclick="switchTab('reading')">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 cs-text-accent" style="background:var(--cs-accent-bg);border:1px solid var(--cs-accent-border)">
+              <i data-lucide="book-open" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="text-[10px] uppercase tracking-wider font-bold cs-text-accent">Quête Lecture</p>
+              <p id="reading-today-card-text" class="text-xs font-semibold truncate" style="color:var(--cs-text)">0 min aujourd'hui — ouvre un livre</p>
+              <p id="reading-today-card-sub" class="text-[10px] cs-text-dim truncate">Niveau 1 • série de 0 jour</p>
+            </div>
+          </div>
+          <button class="px-3 py-1.5 rounded-xl cs-btn-primary text-xs font-bold shrink-0">Lire</button>
+        </div>
         <!-- ÉTAT VIDE -->
         <div id="empty-state" class="cs-card rounded-2xl p-6 text-center space-y-4" style="border-style:dashed">
           <div class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center cs-text-accent" style="background:var(--cs-accent-bg);border:1px solid var(--cs-accent-border)">
@@ -697,6 +712,122 @@
             <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
           </div>
           <div id="red-grid" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+      </main-tab>
+
+      <!-- ================= TAB : LECTURE (QUÊTE) ================= -->
+      <main-tab id="tab-reading" class="hidden space-y-4">
+        <!-- Niveau / XP / série -->
+        <div class="cs-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 cs-text-accent" style="background:var(--cs-accent-bg);border:1px solid var(--cs-accent-border)">
+                <i data-lucide="orbit" class="w-6 h-6"></i>
+              </div>
+              <div class="min-w-0">
+                <h2 class="text-sm font-extrabold" style="color:var(--cs-text)">Quête Lecture</h2>
+                <p class="text-[11px] cs-text-dim">Chaque livre est une planète, chaque page une année-lumière.</p>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-lg font-extrabold font-mono-num leading-none" style="color:var(--cs-text)"><span id="reading-level">Niv. 1</span></p>
+              <p class="text-[10px] cs-text-dim mt-1"><span id="reading-xp-total">0</span> XP</p>
+            </div>
+          </div>
+          <div class="w-full h-2 rounded-full overflow-hidden" style="background:var(--cs-grid-empty);border:1px solid var(--cs-grid-empty-border)">
+            <div id="reading-xp-bar" class="h-full transition-all duration-500" style="width:0%;background:linear-gradient(to right, var(--cs-accent), var(--cs-accent2))"></div>
+          </div>
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="cs-text-dim" id="reading-xp-next">0 / 100 XP avant le niveau 2</span>
+            <span class="font-bold cs-text-warn flex items-center gap-1"><i data-lucide="flame" class="w-3.5 h-3.5"></i><span id="reading-streak">0 jour</span></span>
+          </div>
+        </div>
+
+        <!-- Session en cours -->
+        <div id="reading-active-card" class="hidden cs-card rounded-2xl p-4 space-y-3" style="border-color:var(--cs-accent-border)">
+          <div class="flex items-center justify-between gap-3">
+            <div id="reading-active-visual" class="shrink-0"></div>
+            <div class="min-w-0 flex-1">
+              <p class="text-[10px] uppercase tracking-wider font-bold cs-text-accent">Session en cours</p>
+              <p id="reading-active-title" class="text-sm font-bold truncate" style="color:var(--cs-text)">Livre</p>
+              <p id="reading-active-sub" class="text-[11px] cs-text-dim">Page de départ : 0</p>
+            </div>
+            <span id="reading-active-elapsed" class="font-mono-num text-2xl font-extrabold shrink-0" style="color:var(--cs-text)">00:00</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button id="reading-pause-btn" onclick="toggleReadingPause()" class="py-2.5 rounded-xl cs-btn-subtle text-xs font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="pause" class="w-3.5 h-3.5"></i><span id="reading-pause-label">Pause</span>
+            </button>
+            <button onclick="openFinishReadingModal()" class="py-2.5 rounded-xl cs-btn-primary text-xs font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="check" class="w-3.5 h-3.5"></i>Terminer
+            </button>
+            <button onclick="cancelReadingSession()" class="py-2.5 rounded-xl cs-bg-danger text-xs font-bold" style="color:var(--cs-danger-text)">Annuler</button>
+          </div>
+        </div>
+
+        <!-- Objectif du jour -->
+        <div class="cs-card rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider cs-text-sub">Aujourd'hui</h3>
+            <div class="flex gap-1" id="reading-goal-btns">
+              <button onclick="setReadingGoal(10)" data-goal="10" class="px-2 py-1 rounded-lg text-[10px] font-bold cs-btn-subtle">10 min</button>
+              <button onclick="setReadingGoal(15)" data-goal="15" class="px-2 py-1 rounded-lg text-[10px] font-bold cs-btn-subtle">15 min</button>
+              <button onclick="setReadingGoal(30)" data-goal="30" class="px-2 py-1 rounded-lg text-[10px] font-bold cs-btn-subtle">30 min</button>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span id="reading-today-min" class="text-2xl font-extrabold font-mono-num" style="color:var(--cs-text)">0 min</span>
+            <span id="reading-today-detail" class="text-xs cs-text-sub">0 page lue</span>
+          </div>
+          <div class="w-full h-2 rounded-full overflow-hidden" style="background:var(--cs-grid-empty);border:1px solid var(--cs-grid-empty-border)">
+            <div id="reading-goal-bar" class="h-full transition-all duration-500" style="width:0%;background:var(--cs-success)"></div>
+          </div>
+          <p id="reading-goal-label" class="text-[11px] cs-text-dim">Objectif : 15 minutes. Ouvrir le livre, c'est déjà réussir.</p>
+        </div>
+
+        <!-- Étagère : livres en cours (plusieurs en parallèle) -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full" style="background:var(--cs-accent)"></span>
+              <h3 class="text-xs font-bold uppercase tracking-wider cs-text-sub">Mes livres en cours</h3>
+            </div>
+            <button onclick="openBookModal()" class="text-xs cs-text-accent font-semibold">+ Ajouter un livre</button>
+          </div>
+          <div id="reading-books" class="space-y-2.5"></div>
+          <div id="reading-empty" class="hidden cs-card rounded-2xl p-6 text-center space-y-4" style="border-style:dashed">
+            <div class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center cs-text-accent" style="background:var(--cs-accent-bg);border:1px solid var(--cs-accent-border)">
+              <i data-lucide="book-open" class="w-7 h-7"></i>
+            </div>
+            <div class="space-y-1">
+              <h3 class="text-base font-bold" style="color:var(--cs-text)">Ton étagère est vide</h3>
+              <p class="text-xs cs-text-sub leading-relaxed">Ajoute les livres que tu lis en ce moment — plusieurs en parallèle, c'est prévu. Ensuite, une session de 15 minutes suffit pour lancer la quête.</p>
+            </div>
+            <button onclick="openBookModal()" class="w-full py-3 rounded-xl cs-btn-primary font-semibold text-sm shadow-lg active:scale-98 flex items-center justify-center gap-2">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> Ajouter mon premier livre
+            </button>
+          </div>
+        </div>
+
+        <!-- Constellation : livres terminés -->
+        <div class="cs-card rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider cs-text-sub flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 cs-text-accent"></i> Constellation
+            </h3>
+            <span id="reading-finished-count" class="text-[10px] font-bold px-2 py-0.5 rounded-full cs-badge">0 livre terminé</span>
+          </div>
+          <div id="reading-constellation" class="flex flex-wrap gap-2"></div>
+          <div id="reading-shelf-done" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Sessions récentes -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider cs-text-sub">Sessions récentes</h3>
+            <button onclick="openManualSessionModal()" class="text-xs cs-text-accent font-semibold">+ Session oubliée</button>
+          </div>
+          <div id="reading-sessions" class="space-y-2"></div>
         </div>
       </main-tab>
 
@@ -1004,16 +1135,19 @@
 
     <!-- BARRE DE NAVIGATION INFÉRIEURE -->
     <nav class="cs-nav fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 px-2 py-2 flex justify-around items-center">
-      <button onclick="switchTab('today')" id="nav-today" class="flex flex-col items-center gap-1 py-1 px-3 rounded-xl font-semibold transition cs-text-accent">
+      <button onclick="switchTab('today')" id="nav-today" class="flex flex-col items-center gap-1 py-1 px-2 rounded-xl font-semibold transition cs-text-accent">
         <i data-lucide="check-circle-2" class="w-5 h-5"></i><span class="text-[10px]">Aujourd'hui</span>
       </button>
-      <button onclick="switchTab('grids')" id="nav-grids" class="flex flex-col items-center gap-1 py-1 px-3 rounded-xl font-medium transition cs-text-dim">
+      <button onclick="switchTab('grids')" id="nav-grids" class="flex flex-col items-center gap-1 py-1 px-2 rounded-xl font-medium transition cs-text-dim">
         <i data-lucide="grid" class="w-5 h-5"></i><span class="text-[10px]">Grilles Mois</span>
       </button>
-      <button onclick="switchTab('shield')" id="nav-shield" class="flex flex-col items-center gap-1 py-1 px-3 rounded-xl font-medium transition cs-text-dim">
+      <button onclick="switchTab('reading')" id="nav-reading" class="flex flex-col items-center gap-1 py-1 px-2 rounded-xl font-medium transition cs-text-dim">
+        <i data-lucide="book-open" class="w-5 h-5"></i><span class="text-[10px]">Lecture</span>
+      </button>
+      <button onclick="switchTab('shield')" id="nav-shield" class="flex flex-col items-center gap-1 py-1 px-2 rounded-xl font-medium transition cs-text-dim">
         <i data-lucide="shield" class="w-5 h-5"></i><span class="text-[10px]">Bouclier Apps</span>
       </button>
-      <button onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center gap-1 py-1 px-3 rounded-xl font-medium transition cs-text-dim">
+      <button onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center gap-1 py-1 px-2 rounded-xl font-medium transition cs-text-dim">
         <i data-lucide="sliders" class="w-5 h-5"></i><span class="text-[10px]">Réglages</span>
       </button>
     </nav>
@@ -1032,6 +1166,103 @@
       </div>
       <div id="day-bubble-content" class="space-y-1.5 text-xs"></div>
       <div id="day-bubble-arrow"></div>
+    </div>
+  </div>
+
+  <!-- MODALE LIVRE (AJOUT / ÉDITION) -->
+  <div id="book-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md cs-modal-card rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 id="book-modal-title" class="text-base font-extrabold" style="color:var(--cs-text)">Ajouter un livre</h2>
+          <p class="text-[11px] cs-text-dim">Une nouvelle planète dans ton système.</p>
+        </div>
+        <button onclick="closeBookModal()" class="p-1.5 rounded-xl cs-btn-subtle"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <input type="hidden" id="book-edit-id" value="" />
+      <div class="flex items-center gap-4">
+        <div id="book-cover-preview" class="w-20 h-[7.5rem] rounded-xl overflow-hidden shrink-0 flex items-center justify-center cs-text-accent" style="background:var(--cs-accent-bg);border:1px dashed var(--cs-accent-border)">
+          <i data-lucide="book-open" class="w-8 h-8"></i>
+        </div>
+        <div class="space-y-2">
+          <label for="book-cover-input" class="px-3.5 py-2.5 rounded-xl cs-btn-primary text-xs font-bold flex items-center gap-2 cursor-pointer active:scale-95">
+            <i data-lucide="camera" class="w-4 h-4"></i> Photographier la couverture
+          </label>
+          <input id="book-cover-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="onCoverSelected(this)" />
+          <button id="book-cover-remove" onclick="removeCover()" class="hidden text-[11px] font-semibold cs-text-danger">Retirer la photo</button>
+          <p class="text-[11px] cs-text-dim leading-snug">Appareil photo ou galerie. La photo est réduite et gardée uniquement sur ton téléphone.</p>
+        </div>
+      </div>
+      <div class="space-y-2.5">
+        <input id="book-title" type="text" placeholder="Titre du livre *" class="w-full cs-input rounded-xl px-3 py-2.5 text-sm" />
+        <input id="book-author" type="text" placeholder="Auteur (optionnel)" class="w-full cs-input rounded-xl px-3 py-2.5 text-sm" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <label class="space-y-1">
+            <span class="text-[11px] font-semibold cs-text-sub">Pages au total</span>
+            <input id="book-total" type="number" min="0" inputmode="numeric" placeholder="ex : 350" class="w-full cs-input rounded-xl px-3 py-2.5 text-sm" />
+          </label>
+          <label class="space-y-1">
+            <span class="text-[11px] font-semibold cs-text-sub">Page actuelle</span>
+            <input id="book-current" type="number" min="0" inputmode="numeric" placeholder="0" class="w-full cs-input rounded-xl px-3 py-2.5 text-sm" />
+          </label>
+        </div>
+        <p class="text-[11px] cs-text-dim">Laisse le total vide si tu ne le connais pas, la progression suivra les pages lues.</p>
+      </div>
+      <button onclick="saveBook()" class="w-full py-3 rounded-2xl cs-btn-primary font-bold text-sm active:scale-98">Enregistrer le livre</button>
+    </div>
+  </div>
+
+  <!-- MODALE FIN DE SESSION -->
+  <div id="finish-reading-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
+    <div class="w-full max-w-sm cs-modal-card rounded-3xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="book-check" class="w-5 h-5 cs-text-accent"></i>
+          <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Fin de session</h2>
+        </div>
+        <button onclick="closeFinishReadingModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p id="finish-reading-book" class="text-xs cs-text-sub">Livre</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <label class="space-y-1">
+          <span class="text-[11px] font-semibold cs-text-sub">Page d'arrivée</span>
+          <input id="finish-end-page" type="number" min="0" inputmode="numeric" oninput="updateFinishXpPreview()" class="w-full cs-input rounded-xl px-3 py-2.5 text-sm" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-[11px] font-semibold cs-text-sub">Minutes lues</span>
+          <input id="finish-minutes" type="number" min="1" inputmode="numeric" oninput="updateFinishXpPreview()" class="w-full cs-input rounded-xl px-3 py-2.5 text-sm" />
+        </label>
+      </div>
+      <p id="finish-xp-preview" class="text-xs font-bold cs-text-accent text-center">+0 XP</p>
+      <button onclick="saveFinishedReadingSession()" class="w-full py-3 rounded-2xl cs-btn-primary font-extrabold text-sm active:scale-98">Valider la session</button>
+    </div>
+  </div>
+
+  <!-- MODALE SESSION MANUELLE -->
+  <div id="manual-session-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
+    <div class="w-full max-w-sm cs-modal-card rounded-3xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="history" class="w-5 h-5 cs-text-accent"></i>
+          <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Session oubliée</h2>
+        </div>
+        <button onclick="closeManualSessionModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs cs-text-sub">Tu as lu sans lancer le minuteur ? Enregistre-la ici, elle compte pour aujourd'hui.</p>
+      <div class="space-y-2.5">
+        <select id="manual-book" class="w-full cs-input rounded-xl px-3 py-2.5 text-sm"></select>
+        <div class="grid grid-cols-2 gap-2.5">
+          <label class="space-y-1">
+            <span class="text-[11px] font-semibold cs-text-sub">Minutes</span>
+            <input id="manual-minutes" type="number" min="1" inputmode="numeric" placeholder="15" class="w-full cs-input rounded-xl px-3 py-2.5 text-sm" />
+          </label>
+          <label class="space-y-1">
+            <span class="text-[11px] font-semibold cs-text-sub">Pages lues</span>
+            <input id="manual-pages" type="number" min="0" inputmode="numeric" placeholder="10" class="w-full cs-input rounded-xl px-3 py-2.5 text-sm" />
+          </label>
+        </div>
+      </div>
+      <button onclick="saveManualSession()" class="w-full py-3 rounded-2xl cs-btn-primary font-extrabold text-sm active:scale-98">Enregistrer</button>
     </div>
   </div>
 
@@ -1256,7 +1487,7 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { habits: [], detox: [], history: {}, shieldApps: JSON.parse(JSON.stringify(DEFAULT_APPS)) };
+        if (!raw) return { habits: [], detox: [], history: {}, shieldApps: JSON.parse(JSON.stringify(DEFAULT_APPS)), reading: defaultReadingState() };
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.detox)) {
           parsed.detox.forEach(d => {
@@ -1267,7 +1498,7 @@
         }
         return parsed;
       } catch (e) {
-        return { habits: [], detox: [], history: {}, shieldApps: JSON.parse(JSON.stringify(DEFAULT_APPS)) };
+        return { habits: [], detox: [], history: {}, shieldApps: JSON.parse(JSON.stringify(DEFAULT_APPS)), reading: defaultReadingState() };
       }
     }
     let state = loadState();
@@ -1278,7 +1509,12 @@
     let sessionRemainingSec = 0;
 
     function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Sauvegarde impossible', e);
+        toast('Stockage local plein : retire une couverture ou une session');
+      }
       pushShieldConfig();
     }
 
@@ -2463,24 +2699,517 @@
     function factoryReset() {
       if (confirm('Tout effacer et remettre à zéro ?')) {
         localStorage.removeItem(STORAGE_KEY);
-        state = { habits: [], detox: [], history: {}, shieldApps: JSON.parse(JSON.stringify(DEFAULT_APPS)) };
+        state = { habits: [], detox: [], history: {}, shieldApps: JSON.parse(JSON.stringify(DEFAULT_APPS)), reading: defaultReadingState() };
         pushShieldConfig();
         if (NATIVE) { stopActiveSession(); }
-        renderToday(); renderGrids(); renderShieldApps();
+        renderToday(); renderGrids(); renderShieldApps(); renderReading();
         switchTab('today');
         toast('Application réinitialisée');
       }
     }
 
+    // --- QUÊTE LECTURE : livres en parallèle, sessions, XP ---
+    // Chaque livre est une planète ; on peut en lire 3-4 (ou plus) en même temps,
+    // en mettre en pause ou en abandonner sans pénalité.
+    const READING_PLANETS = [
+      ['#8b5cf6', '#4c1d95'], ['#06b6d4', '#155e75'], ['#f59e0b', '#92400e'],
+      ['#ec4899', '#831843'], ['#22c55e', '#14532d'], ['#3b82f6', '#1e3a8a'],
+      ['#ef4444', '#7f1d1d'], ['#14b8a6', '#134e4a']
+    ];
+    let readingTimer = null;
+    let pendingCover = null; // couverture en cours d'édition dans la modale livre
+    let readingUidCounter = 0;
+    function readingUid(prefix) {
+      return prefix + Date.now().toString(36) + (readingUidCounter++).toString(36) +
+        Math.floor(Math.random() * 1679616).toString(36);
+    }
+
+    function defaultReadingState() {
+      return { books: [], sessions: [], activeSession: null, goalMin: 15 };
+    }
+    function ensureReadingState() {
+      if (!state.reading || typeof state.reading !== 'object') state.reading = defaultReadingState();
+      if (!Array.isArray(state.reading.books)) state.reading.books = [];
+      if (!Array.isArray(state.reading.sessions)) state.reading.sessions = [];
+      if (!state.reading.goalMin) state.reading.goalMin = 15;
+      if (state.reading.activeSession && !state.reading.books.some(b => b.id === state.reading.activeSession.bookId)) {
+        state.reading.activeSession = null;
+      }
+    }
+    // XP : 2 par minute + 5 par page, pages créditées plafonnées à un rythme
+    // plausible (3 pages/min, minimum 10) pour éviter les sessions gonflées.
+    function computeReadingXp(minutes, pages, finishedBook) {
+      const m = Math.max(0, Math.round(minutes || 0));
+      const p = Math.max(0, Math.round(pages || 0));
+      const creditedPages = Math.min(p, Math.max(10, m * 3));
+      return m * 2 + creditedPages * 5 + (finishedBook ? 100 : 0);
+    }
+    function readingLevelInfo(totalXp) {
+      let level = 1, threshold = 100;
+      while (totalXp >= threshold) { level++; threshold += level * 100; }
+      const prev = threshold - level * 100;
+      const needed = threshold - prev;
+      const current = totalXp - prev;
+      return { level, current, needed, pct: Math.min(100, Math.round(current / needed * 100)) };
+    }
+    function readingKeyOffset(key, offsetDays) {
+      const parts = key.split('-').map(Number);
+      const d = new Date(parts[0], parts[1] - 1, parts[2] + offsetDays);
+      return getDateKey(d);
+    }
+    // Série de jours avec au moins une session ; aujourd'hui pas encore lu
+    // ne casse pas la série de la veille.
+    function readingStreak(sessions, todayKey) {
+      const days = new Set(sessions.map(s => s.dateKey));
+      let cursor = days.has(todayKey) ? todayKey : readingKeyOffset(todayKey, -1);
+      let streak = 0;
+      while (days.has(cursor)) { streak++; cursor = readingKeyOffset(cursor, -1); }
+      return streak;
+    }
+    function readingTotals() {
+      ensureReadingState();
+      const todayKey = getDateKey();
+      const today = state.reading.sessions.filter(s => s.dateKey === todayKey);
+      return {
+        totalXp: state.reading.sessions.reduce((sum, s) => sum + (s.xp || 0), 0),
+        todayMin: today.reduce((sum, s) => sum + (s.minutes || 0), 0),
+        todayPages: today.reduce((sum, s) => sum + (s.pagesRead || 0), 0),
+        streak: readingStreak(state.reading.sessions, todayKey),
+        finished: state.reading.books.filter(b => b.status === 'finished').length
+      };
+    }
+    // Recadrage centré au format couverture (2:3) : rectangle source à dessiner.
+    function coverCropRect(width, height) {
+      const ratio = 2 / 3;
+      if (width / height > ratio) {
+        const w = Math.round(height * ratio);
+        return { x: Math.round((width - w) / 2), y: 0, w, h: height };
+      }
+      const h = Math.round(width / ratio);
+      return { x: 0, y: Math.round((height - h) / 2), w: width, h };
+    }
+    function renderCoverPreview() {
+      const box = document.getElementById('book-cover-preview');
+      const removeBtn = document.getElementById('book-cover-remove');
+      if (pendingCover) {
+        box.innerHTML = `<img src="${pendingCover}" alt="Couverture" class="w-full h-full object-cover" />`;
+        box.style.borderStyle = 'solid';
+        removeBtn.classList.remove('hidden');
+      } else {
+        box.innerHTML = '<i data-lucide="book-open" class="w-8 h-8"></i>';
+        box.style.borderStyle = 'dashed';
+        removeBtn.classList.add('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+    function removeCover() {
+      pendingCover = null;
+      document.getElementById('book-cover-input').value = '';
+      renderCoverPreview();
+    }
+    // Photo choisie/prise : recadrée 2:3, réduite à 360x540 JPEG,
+    // stockée en data URL locale (quelques dizaines de Ko par livre).
+    async function onCoverSelected(input) {
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (!file) return;
+      try {
+        let bitmap;
+        if (window.createImageBitmap) {
+          bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file));
+        } else {
+          bitmap = await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = URL.createObjectURL(file);
+          });
+        }
+        const srcW = bitmap.width, srcH = bitmap.height;
+        const crop = coverCropRect(srcW, srcH);
+        const canvas = document.createElement('canvas');
+        canvas.width = 360; canvas.height = 540;
+        canvas.getContext('2d').drawImage(bitmap, crop.x, crop.y, crop.w, crop.h, 0, 0, 360, 540);
+        if (bitmap.close) bitmap.close();
+        pendingCover = canvas.toDataURL('image/jpeg', 0.82);
+        renderCoverPreview();
+        toast('Couverture ajoutée');
+      } catch (e) {
+        console.error('Couverture illisible', e);
+        toast('Photo illisible, réessaie avec une autre image');
+      }
+    }
+    // Visuel d'un livre : sa couverture si elle existe, sinon sa planète.
+    function bookVisual(book, coverClass, orbClass) {
+      if (book.cover) {
+        return `<img src="${book.cover}" alt="Couverture de ${esc(book.title)}" class="${coverClass} rounded-lg object-cover shrink-0" style="border:1px solid var(--cs-card-border)" />`;
+      }
+      return planetOrb(book, orbClass);
+    }
+    function planetOrb(book, sizeClass) {
+      const idx = Math.abs(String(book.id).split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % READING_PLANETS.length;
+      const colors = READING_PLANETS[idx];
+      return `<div class="${sizeClass} rounded-full shrink-0" title="${esc(book.title)}" style="background:radial-gradient(circle at 32% 30%, ${colors[0]}, ${colors[1]} 72%);box-shadow:inset -4px -4px 8px rgba(0,0,0,0.35)"></div>`;
+    }
+    function bookProgressPct(book) {
+      if (!book.totalPages) return null;
+      return Math.min(100, Math.round((book.currentPage || 0) / book.totalPages * 100));
+    }
+
+    function renderReading() {
+      ensureReadingState();
+      const totals = readingTotals();
+      const info = readingLevelInfo(totals.totalXp);
+      const goal = state.reading.goalMin;
+      document.getElementById('reading-level').textContent = 'Niv. ' + info.level;
+      document.getElementById('reading-xp-total').textContent = totals.totalXp;
+      document.getElementById('reading-xp-bar').style.width = info.pct + '%';
+      document.getElementById('reading-xp-next').textContent = `${info.current} / ${info.needed} XP avant le niveau ${info.level + 1}`;
+      document.getElementById('reading-streak').textContent = totals.streak + (totals.streak > 1 ? ' jours' : ' jour');
+      document.getElementById('reading-today-min').textContent = totals.todayMin + ' min';
+      document.getElementById('reading-today-detail').textContent = totals.todayPages + (totals.todayPages > 1 ? ' pages lues' : ' page lue');
+      document.getElementById('reading-goal-bar').style.width = Math.min(100, Math.round(totals.todayMin / goal * 100)) + '%';
+      document.getElementById('reading-goal-label').textContent = totals.todayMin >= goal
+        ? 'Objectif du jour atteint. La planète avance.'
+        : `Objectif : ${goal} minutes. Ouvrir le livre, c'est déjà réussir.`;
+      document.querySelectorAll('#reading-goal-btns button').forEach(btn => {
+        const active = Number(btn.getAttribute('data-goal')) === goal;
+        btn.style.background = active ? 'var(--cs-accent)' : '';
+        btn.style.color = active ? '#ffffff' : '';
+      });
+      const cardText = document.getElementById('reading-today-card-text');
+      if (cardText) {
+        cardText.textContent = totals.todayMin > 0
+          ? `${totals.todayMin} min aujourd'hui — objectif ${goal} min`
+          : `0 min aujourd'hui — ouvre un livre`;
+        document.getElementById('reading-today-card-sub').textContent =
+          `Niveau ${info.level} • ${totals.totalXp} XP • série de ${totals.streak} ${totals.streak > 1 ? 'jours' : 'jour'}`;
+      }
+      renderReadingActive();
+      renderReadingBooks();
+      renderReadingSessions();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderReadingActive() {
+      const active = state.reading.activeSession;
+      const card = document.getElementById('reading-active-card');
+      if (!active) { card.classList.add('hidden'); stopReadingTimer(); return; }
+      const book = state.reading.books.find(b => b.id === active.bookId);
+      card.classList.remove('hidden');
+      document.getElementById('reading-active-title').textContent = book ? book.title : 'Livre';
+      document.getElementById('reading-active-visual').innerHTML = book ? bookVisual(book, 'w-10 h-14', 'w-10 h-10') : '';
+      document.getElementById('reading-active-sub').textContent =
+        `Page de départ : ${active.startPage}` + (active.pausedAt ? ' • en pause' : '');
+      document.getElementById('reading-pause-label').textContent = active.pausedAt ? 'Reprendre' : 'Pause';
+      updateReadingElapsed();
+      startReadingTimer();
+    }
+    function readingElapsedSec() {
+      const active = state.reading.activeSession;
+      if (!active) return 0;
+      const end = active.pausedAt || Date.now();
+      return Math.max(0, Math.floor((active.accumulatedSec || 0) + (end - active.startedAt) / 1000));
+    }
+    function formatElapsed(sec) {
+      const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+      const mm = String(m).padStart(2, '0'), ss = String(s).padStart(2, '0');
+      return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+    }
+    function updateReadingElapsed() {
+      const el = document.getElementById('reading-active-elapsed');
+      if (el) el.textContent = formatElapsed(readingElapsedSec());
+    }
+    function startReadingTimer() {
+      if (readingTimer) return;
+      readingTimer = setInterval(updateReadingElapsed, 1000);
+    }
+    function stopReadingTimer() {
+      if (readingTimer) { clearInterval(readingTimer); readingTimer = null; }
+    }
+
+    function renderReadingBooks() {
+      const shelf = state.reading.books.filter(b => b.status === 'reading' || b.status === 'paused');
+      const done = state.reading.books.filter(b => b.status === 'finished' || b.status === 'abandoned');
+      const finished = state.reading.books.filter(b => b.status === 'finished');
+      document.getElementById('reading-empty').classList.toggle('hidden', state.reading.books.length > 0);
+      const activeId = state.reading.activeSession ? state.reading.activeSession.bookId : null;
+      document.getElementById('reading-books').innerHTML = shelf.map(book => {
+        const pct = bookProgressPct(book);
+        const paused = book.status === 'paused';
+        return `
+        <div class="cs-card rounded-2xl p-3.5 space-y-2.5" style="${paused ? 'opacity:0.65' : ''}">
+          <div class="flex items-center gap-3">
+            ${bookVisual(book, 'w-12 h-16', 'w-10 h-10')}
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-bold truncate" style="color:var(--cs-text)">${esc(book.title)}</p>
+              <p class="text-[11px] cs-text-dim truncate">${book.author ? esc(book.author) + ' • ' : ''}page ${book.currentPage || 0}${book.totalPages ? ' / ' + book.totalPages : ''}${pct !== null ? ' • ' + pct + ' %' : ''}${paused ? ' • en pause' : ''}</p>
+            </div>
+            ${activeId === book.id
+              ? '<span class="text-[10px] font-bold px-2 py-1 rounded-full cs-badge shrink-0">EN COURS</span>'
+              : `<button onclick="startReadingSession('${book.id}')" ${paused ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl cs-btn-primary text-xs font-bold shrink-0 active:scale-95" style="${paused ? 'opacity:0.4' : ''}">Lire</button>`}
+          </div>
+          ${pct !== null ? `<div class="w-full h-1.5 rounded-full overflow-hidden" style="background:var(--cs-grid-empty)"><div class="h-full" style="width:${pct}%;background:linear-gradient(to right, var(--cs-accent), var(--cs-accent2))"></div></div>` : ''}
+          <div class="flex gap-1.5 text-[10px] font-semibold">
+            <button onclick="openBookModal('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i>Éditer</button>
+            <button onclick="toggleBookPaused('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="${paused ? 'play' : 'pause'}" class="w-3 h-3"></i>${paused ? 'Reprendre' : 'Pause'}</button>
+            <button onclick="finishBook('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i>Terminé</button>
+            <button onclick="abandonBook('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="archive" class="w-3 h-3"></i>Abandonner</button>
+            <button onclick="deleteBook('${book.id}')" class="px-2 py-1.5 rounded-lg cs-bg-danger ml-auto" style="color:var(--cs-danger-text)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+          </div>
+        </div>`;
+      }).join('');
+      document.getElementById('reading-finished-count').textContent =
+        finished.length + (finished.length > 1 ? ' livres terminés' : ' livre terminé');
+      document.getElementById('reading-constellation').innerHTML = finished.length
+        ? finished.map(book => bookVisual(book, 'w-10 h-14', 'w-7 h-7')).join('')
+        : '<p class="text-[11px] cs-text-dim">Termine un premier livre pour allumer ta constellation.</p>';
+      document.getElementById('reading-shelf-done').innerHTML = done.map(book => `
+        <div class="flex items-center gap-2.5 py-1">
+          ${bookVisual(book, 'w-5 h-7', 'w-5 h-5')}
+          <p class="text-xs flex-1 truncate" style="color:var(--cs-text)">${esc(book.title)}</p>
+          <span class="text-[10px] font-bold cs-text-dim">${book.status === 'finished' ? 'TERMINÉ' : 'ABANDONNÉ'}</span>
+          <button onclick="reactivateBook('${book.id}')" class="text-[10px] font-semibold cs-text-accent">Reprendre</button>
+          <button onclick="deleteBook('${book.id}')" class="cs-text-dim"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+        </div>`).join('');
+    }
+
+    function renderReadingSessions() {
+      const recent = [...state.reading.sessions].sort((a, b) => b.endedAt - a.endedAt).slice(0, 8);
+      document.getElementById('reading-sessions').innerHTML = recent.length ? recent.map(s => {
+        const book = state.reading.books.find(b => b.id === s.bookId);
+        const date = new Date(s.endedAt).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+        return `
+        <div class="cs-card rounded-2xl px-3.5 py-2.5 flex items-center gap-3">
+          ${book ? bookVisual(book, 'w-6 h-9', 'w-6 h-6') : ''}
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-bold truncate" style="color:var(--cs-text)">${book ? esc(book.title) : 'Livre supprimé'}</p>
+            <p class="text-[10px] cs-text-dim capitalize">${date} • ${s.minutes} min • ${s.pagesRead} ${s.pagesRead > 1 ? 'pages' : 'page'}</p>
+          </div>
+          <span class="text-xs font-extrabold cs-text-accent shrink-0">+${s.xp} XP</span>
+          <button onclick="deleteReadingSession('${s.id}')" class="cs-text-dim shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+        </div>`;
+      }).join('') : '<p class="text-[11px] cs-text-dim">Aucune session pour le moment. La première est la plus importante.</p>';
+    }
+
+    function setReadingGoal(min) {
+      ensureReadingState();
+      state.reading.goalMin = min;
+      saveState(); renderReading();
+    }
+    function openBookModal(bookId) {
+      ensureReadingState();
+      const book = bookId ? state.reading.books.find(b => b.id === bookId) : null;
+      document.getElementById('book-modal-title').textContent = book ? 'Éditer le livre' : 'Ajouter un livre';
+      document.getElementById('book-edit-id').value = book ? book.id : '';
+      document.getElementById('book-title').value = book ? book.title : '';
+      document.getElementById('book-author').value = book ? (book.author || '') : '';
+      document.getElementById('book-total').value = book && book.totalPages ? book.totalPages : '';
+      document.getElementById('book-current').value = book ? (book.currentPage || 0) : 0;
+      pendingCover = book ? (book.cover || null) : null;
+      renderCoverPreview();
+      document.getElementById('book-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+    function closeBookModal() { document.getElementById('book-modal').classList.add('hidden'); }
+    function saveBook() {
+      ensureReadingState();
+      const title = document.getElementById('book-title').value.trim();
+      if (!title) { toast('Donne un titre au livre'); return; }
+      const total = Math.max(0, parseInt(document.getElementById('book-total').value, 10) || 0);
+      let current = Math.max(0, parseInt(document.getElementById('book-current').value, 10) || 0);
+      if (total > 0) current = Math.min(current, total);
+      const editId = document.getElementById('book-edit-id').value;
+      if (editId) {
+        const book = state.reading.books.find(b => b.id === editId);
+        if (book) {
+          book.title = title;
+          book.author = document.getElementById('book-author').value.trim();
+          book.totalPages = total;
+          book.currentPage = current;
+          book.cover = pendingCover;
+          if (book.status === 'finished' && total > 0 && current < total) book.status = 'reading';
+        }
+      } else {
+        state.reading.books.push({
+          id: readingUid('book_'),
+          title, author: document.getElementById('book-author').value.trim(),
+          totalPages: total, currentPage: current, status: 'reading', addedAt: Date.now(), cover: pendingCover
+        });
+      }
+      saveState(); closeBookModal(); renderReading();
+      toast(editId ? 'Livre mis à jour' : 'Planète ajoutée à ton système');
+    }
+    function toggleBookPaused(bookId) {
+      const book = state.reading.books.find(b => b.id === bookId);
+      if (!book) return;
+      book.status = book.status === 'paused' ? 'reading' : 'paused';
+      saveState(); renderReading();
+    }
+    function finishBook(bookId) {
+      const book = state.reading.books.find(b => b.id === bookId);
+      if (!book) return;
+      if (book.totalPages) book.currentPage = book.totalPages;
+      book.status = 'finished';
+      saveState(); renderReading();
+      toast('Livre terminé — une étoile de plus dans ta constellation');
+    }
+    function abandonBook(bookId) {
+      const book = state.reading.books.find(b => b.id === bookId);
+      if (!book) return;
+      book.status = 'abandoned';
+      saveState(); renderReading();
+      toast('Livre abandonné, sans pénalité. Le suivant t\'attend.');
+    }
+    function reactivateBook(bookId) {
+      const book = state.reading.books.find(b => b.id === bookId);
+      if (!book) return;
+      book.status = 'reading';
+      saveState(); renderReading();
+    }
+    function deleteBook(bookId) {
+      const book = state.reading.books.find(b => b.id === bookId);
+      if (!book) return;
+      if (!confirm(`Supprimer « ${book.title} » ? Ses sessions et leur XP restent comptées.`)) return;
+      if (state.reading.activeSession && state.reading.activeSession.bookId === bookId) state.reading.activeSession = null;
+      state.reading.books = state.reading.books.filter(b => b.id !== bookId);
+      saveState(); renderReading();
+    }
+
+    function startReadingSession(bookId) {
+      ensureReadingState();
+      if (state.reading.activeSession) { toast('Une session est déjà en cours'); switchTab('reading'); return; }
+      const book = state.reading.books.find(b => b.id === bookId);
+      if (!book || book.status !== 'reading') return;
+      state.reading.activeSession = {
+        bookId, startedAt: Date.now(), accumulatedSec: 0,
+        pausedAt: null, startPage: book.currentPage || 0
+      };
+      saveState(); renderReading();
+      toast('Bonne lecture. Le minuteur tourne, pose le téléphone.');
+    }
+    function toggleReadingPause() {
+      const active = state.reading.activeSession;
+      if (!active) return;
+      if (active.pausedAt) {
+        active.startedAt = Date.now();
+        active.pausedAt = null;
+      } else {
+        active.accumulatedSec = readingElapsedSec();
+        active.pausedAt = Date.now();
+      }
+      saveState(); renderReadingActive();
+      if (window.lucide) lucide.createIcons();
+    }
+    function cancelReadingSession() {
+      if (!confirm('Annuler la session en cours sans l\'enregistrer ?')) return;
+      state.reading.activeSession = null;
+      saveState(); renderReading();
+    }
+    function openFinishReadingModal() {
+      const active = state.reading.activeSession;
+      if (!active) return;
+      const book = state.reading.books.find(b => b.id === active.bookId);
+      document.getElementById('finish-reading-book').textContent =
+        (book ? book.title : 'Livre') + ` — départ page ${active.startPage}`;
+      document.getElementById('finish-end-page').value = book ? (book.currentPage || 0) : active.startPage;
+      document.getElementById('finish-minutes').value = Math.max(1, Math.round(readingElapsedSec() / 60));
+      updateFinishXpPreview();
+      document.getElementById('finish-reading-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+    function closeFinishReadingModal() { document.getElementById('finish-reading-modal').classList.add('hidden'); }
+    function updateFinishXpPreview() {
+      const active = state.reading.activeSession;
+      if (!active) return;
+      const book = state.reading.books.find(b => b.id === active.bookId);
+      const endPage = Math.max(0, parseInt(document.getElementById('finish-end-page').value, 10) || 0);
+      const minutes = Math.max(1, parseInt(document.getElementById('finish-minutes').value, 10) || 1);
+      const pages = Math.max(0, endPage - active.startPage);
+      const finished = !!(book && book.totalPages && endPage >= book.totalPages);
+      document.getElementById('finish-xp-preview').textContent =
+        `${pages} ${pages > 1 ? 'pages' : 'page'} • +${computeReadingXp(minutes, pages, finished)} XP` + (finished ? ' (livre terminé !)' : '');
+    }
+    function recordReadingSession(book, minutes, pagesRead, endPage) {
+      const finished = !!(book.totalPages && endPage >= book.totalPages);
+      const beforeLevel = readingLevelInfo(readingTotals().totalXp).level;
+      const xp = computeReadingXp(minutes, pagesRead, finished);
+      book.currentPage = book.totalPages ? Math.min(endPage, book.totalPages) : endPage;
+      if (finished) book.status = 'finished';
+      state.reading.sessions.push({
+        id: readingUid('sess_'), bookId: book.id,
+        dateKey: getDateKey(), endedAt: Date.now(),
+        minutes, pagesRead, xp
+      });
+      // Une vraie session coche l'habitude lecture du jour, si elle existe.
+      if (minutes >= 10) {
+        const habit = state.habits.find(h => h.id === 'hab_book' || h.name.toLowerCase().includes('lecture'));
+        if (habit) {
+          const rec = getDayRec();
+          if (!rec.completedHabits.includes(habit.id)) rec.completedHabits.push(habit.id);
+        }
+      }
+      saveState(); renderReading(); renderToday();
+      const afterLevel = readingLevelInfo(readingTotals().totalXp).level;
+      toast(afterLevel > beforeLevel
+        ? `Niveau ${afterLevel} atteint ! +${xp} XP`
+        : `Session enregistrée : +${xp} XP`);
+    }
+    function saveFinishedReadingSession() {
+      const active = state.reading.activeSession;
+      if (!active) { closeFinishReadingModal(); return; }
+      const book = state.reading.books.find(b => b.id === active.bookId);
+      const endPage = Math.max(0, parseInt(document.getElementById('finish-end-page').value, 10) || 0);
+      const minutes = Math.max(1, parseInt(document.getElementById('finish-minutes').value, 10) || 1);
+      const pages = Math.max(0, endPage - active.startPage);
+      state.reading.activeSession = null;
+      closeFinishReadingModal();
+      if (book) recordReadingSession(book, minutes, pages, endPage);
+      else { saveState(); renderReading(); }
+    }
+    function openManualSessionModal() {
+      ensureReadingState();
+      const shelf = state.reading.books.filter(b => b.status === 'reading' || b.status === 'paused');
+      if (!shelf.length) { toast('Ajoute d\'abord un livre à ton étagère'); openBookModal(); return; }
+      document.getElementById('manual-book').innerHTML =
+        shelf.map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join('');
+      document.getElementById('manual-minutes').value = '';
+      document.getElementById('manual-pages').value = '';
+      document.getElementById('manual-session-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+    function closeManualSessionModal() { document.getElementById('manual-session-modal').classList.add('hidden'); }
+    function saveManualSession() {
+      const book = state.reading.books.find(b => b.id === document.getElementById('manual-book').value);
+      const minutes = Math.max(1, parseInt(document.getElementById('manual-minutes').value, 10) || 0);
+      const pages = Math.max(0, parseInt(document.getElementById('manual-pages').value, 10) || 0);
+      if (!book || !minutes) { toast('Indique au moins les minutes lues'); return; }
+      closeManualSessionModal();
+      recordReadingSession(book, minutes, pages, (book.currentPage || 0) + pages);
+    }
+    function deleteReadingSession(sessionId) {
+      const session = state.reading.sessions.find(s => s.id === sessionId);
+      if (!session) return;
+      if (!confirm('Supprimer cette session ? Son XP sera retiré.')) return;
+      const book = state.reading.books.find(b => b.id === session.bookId);
+      if (book) {
+        book.currentPage = Math.max(0, (book.currentPage || 0) - (session.pagesRead || 0));
+        if (book.status === 'finished' && book.totalPages && book.currentPage < book.totalPages) book.status = 'reading';
+      }
+      state.reading.sessions = state.reading.sessions.filter(s => s.id !== sessionId);
+      saveState(); renderReading();
+    }
+
     function switchTab(tab) {
       hideDayBubble();
-      ['today', 'grids', 'shield', 'settings'].forEach(t => {
+      ['today', 'grids', 'reading', 'shield', 'settings'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
         const btn = document.getElementById(`nav-${t}`);
-        btn.className = 'flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition ' +
+        btn.className = 'flex flex-col items-center gap-1 py-1 px-2 rounded-xl transition ' +
           (t === tab ? 'font-semibold cs-text-accent' : 'font-medium cs-text-dim');
       });
       if (tab === 'grids') renderGrids();
+      if (tab === 'reading') renderReading();
       if (tab === 'shield') { if (NATIVE) loadInstalledApps(); renderShieldApps(); }
       if (tab === 'settings') { refreshPermissions(); loadNotifSettings(); }
       lucide.createIcons();
@@ -2492,7 +3221,7 @@
       document.getElementById('add-app-native').classList.toggle('hidden', !NATIVE);
       if (NATIVE) { loadInstalledApps(); pushShieldConfig(); }
       updateClock(); setInterval(updateClock, 1000);
-      renderToday(); renderGrids(); renderShieldApps();
+      renderToday(); renderGrids(); renderShieldApps(); renderReading();
       refreshPermissions(); syncAndroidUsageStats(); refreshSession();
       window.__nativeIntent();
       setInterval(() => { if (NATIVE && !document.hidden) syncAndroidUsageStats(); }, 30000);
