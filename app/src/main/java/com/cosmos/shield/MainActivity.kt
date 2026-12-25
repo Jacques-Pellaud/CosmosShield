@@ -174,19 +174,33 @@ class MainActivity : Activity() {
         callback?.onReceiveValue(result)
     }
 
-    /** Sélecteur couverture appelé par le pont natif (thread UI). */
-    fun pickCoverImage() {
-        val gallery = Intent(Intent.ACTION_GET_CONTENT).apply {
-            type = "image/*"
-            addCategory(Intent.CATEGORY_OPENABLE)
+    /**
+     * Couverture appelée par le pont natif (thread UI), sans sélecteur
+     * intermédiaire : Android ne transmet pas le droit d'écriture
+     * EXTRA_OUTPUT à travers createChooser, l'app photo annule alors
+     * (code 0) dès la prise. Lancement direct, source au choix.
+     */
+    fun pickCoverImage(fromCamera: Boolean) {
+        val intent = if (fromCamera) {
+            cameraIntent()
+        } else {
+            Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "image/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+            }
         }
-        val chooser = Intent.createChooser(gallery, "Photo de couverture")
-        cameraIntent()?.let { chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(it)) }
+        if (intent == null) {
+            web.evaluateJavascript(
+                "window.__onCoverError && window.__onCoverError('aucun appareil photo trouvé')", null
+            )
+            return
+        }
         try {
-            startActivityForResult(chooser, REQ_COVER)
+            startActivityForResult(intent, REQ_COVER)
         } catch (e: Exception) {
             pendingCameraUri = null
             pendingCameraFile = null
+            pendingCameraMediaStore = false
             web.evaluateJavascript("window.__onCoverError && window.__onCoverError()", null)
         }
     }

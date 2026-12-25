@@ -75,7 +75,10 @@ class NativeBridge(private val act: MainActivity) {
 
     /** Photo de couverture : appareil photo ou galerie, traitée côté natif. */
     @JavascriptInterface
-    fun pickCover() { act.runOnUiThread { act.pickCoverImage() } }
+    fun pickCover() { act.runOnUiThread { act.pickCoverImage(true) } }
+
+    @JavascriptInterface
+    fun pickCoverGallery() { act.runOnUiThread { act.pickCoverImage(false) } }
 
     @JavascriptInterface
     fun requestNotifications() { act.runOnUiThread { act.requestNotifications() } }
