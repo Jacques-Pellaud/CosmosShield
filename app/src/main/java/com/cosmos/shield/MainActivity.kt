@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_GATE = "gate_pkg"
         const val EXTRA_OPEN = "open"
+        const val EXTRA_WIDGET_STOP = "widget_stop"
         private const val REQ_FILE = 8
         private const val REQ_COVER = 9
         private const val REQ_EXPORT = 10
@@ -142,7 +143,7 @@ class MainActivity : ComponentActivity() {
             }
         })
 
-        if (savedInstanceState == null) readIntent(intent)
+        readIntent(intent)
         web.loadUrl("https://$HOST/index.html")
     }
 
@@ -156,6 +157,14 @@ class MainActivity : ComponentActivity() {
         if (i == null) return
         i.getStringExtra(EXTRA_GATE)?.let { bridge.pendingGate = it; i.removeExtra(EXTRA_GATE) }
         i.getStringExtra(EXTRA_OPEN)?.let { bridge.pendingOpen = it; i.removeExtra(EXTRA_OPEN) }
+        // Bouton « Arrêter » du widget Lecture : on fige la session en
+        // attente d'attribution, la page ouvre la modale de choix du livre.
+        if (i.getBooleanExtra(EXTRA_WIDGET_STOP, false)) {
+            i.removeExtra(EXTRA_WIDGET_STOP)
+            Prefs.stopWidgetReading(this)
+            ReadingWidget.refreshAll(this)
+            bridge.pendingOpen = ReadingWidget.OPEN_PENDING
+        }
     }
 
     override fun onResume() {

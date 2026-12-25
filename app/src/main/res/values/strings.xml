@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">Cosmos Shield</string>
     <string name="widget_description">Lecture du jour, série et habitudes</string>
+    <string name="widget_reading_label">Cosmos Lecture</string>
+    <string name="widget_reading_description">Un bouton Lire : session sans ouvrir l\'app, livre choisi à la fin</string>
 </resources>

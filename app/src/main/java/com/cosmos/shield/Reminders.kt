@@ -98,5 +98,7 @@ class BootReceiver : BroadcastReceiver() {
             i.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         Reminders.scheduleAll(c)
         ShieldService.sync(c)
+        CosmosWidget.refreshAll(c)
+        ReadingWidget.refreshAll(c)
     }
 }

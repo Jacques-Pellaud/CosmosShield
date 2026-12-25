@@ -123,6 +123,45 @@ object Prefs {
         sp(c).edit().putString("widget_summary", json).apply()
     }
 
+    // Session générique du widget « Cosmos Lecture » (1.2.0) : démarrée
+    // sans livre depuis l'écran d'accueil, attribuée à un livre à la fin.
+    // Persistée ici : survit à la fermeture de l'app et au redémarrage.
+    fun widgetReadingStartedAt(c: Context): Long =
+        sp(c).getLong("widget_reading_started_at", 0L)
+    fun widgetPendingStart(c: Context): Long =
+        sp(c).getLong("widget_reading_pending_start", 0L)
+    fun widgetPendingEnd(c: Context): Long =
+        sp(c).getLong("widget_reading_pending_end", 0L)
+
+    fun startWidgetReading(c: Context) {
+        if (widgetReadingStartedAt(c) > 0L || widgetPendingStart(c) > 0L) return
+        sp(c).edit().putLong("widget_reading_started_at", System.currentTimeMillis()).apply()
+    }
+
+    /** Arrête le chrono générique et met la session en attente d'attribution. */
+    fun stopWidgetReading(c: Context) {
+        val started = widgetReadingStartedAt(c)
+        if (started <= 0L) return
+        sp(c).edit()
+            .putLong("widget_reading_started_at", 0L)
+            .putLong("widget_reading_pending_start", started)
+            .putLong("widget_reading_pending_end", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun clearWidgetPending(c: Context) {
+        sp(c).edit()
+            .putLong("widget_reading_pending_start", 0L)
+            .putLong("widget_reading_pending_end", 0L)
+            .apply()
+    }
+
+    fun widgetReadingJson(c: Context): String = JSONObject()
+        .put("startedAt", widgetReadingStartedAt(c))
+        .put("pendingStart", widgetPendingStart(c))
+        .put("pendingEnd", widgetPendingEnd(c))
+        .toString()
+
     fun parseTime(time: String, defH: Int, defM: Int): Pair<Int, Int> {
         timeCache[time]?.let { return it }
         val parsed = parseTimeUncached(time, defH, defM)

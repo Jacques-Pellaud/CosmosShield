@@ -272,6 +272,12 @@
         }
       }
       if (it.open === 'morning') openMorningModal();
+      if (it.open === 'reading') { switchTab('reading'); refreshWidgetReading(); }
+      if (it.open === 'widget-reading-pending') {
+        switchTab('reading');
+        refreshWidgetReading();
+        if (widgetReading.pendingStart) openWidgetSessionModal();
+      }
     };
 
     window.__onNativeResume = function () {
@@ -279,13 +285,15 @@
       syncAndroidUsageStats();
       updateClock();
       refreshSession();
+      refreshWidgetReading();
       window.__nativeIntent();
     };
 
     const DELEGATED_ACTIONS = {
       abandonBook, deleteBook, deleteReadingSession, finishBook, launchShieldApp,
-      openBookModal, reactivateBook, removeShieldApp, resetAbstinence, startReadingSession,
-      toggleBookPaused, toggleHabit, togglePickerApp, togglePresetDetox, togglePresetHabit
+      openBookModal, reactivateBook, removeShieldApp, resetAbstinence, selectWidgetBook,
+      startReadingSession, toggleBookPaused, toggleHabit, togglePickerApp,
+      togglePresetDetox, togglePresetHabit
     };
     document.addEventListener('click', e => {
       const el = e.target.closest('[data-action]');
@@ -305,6 +313,7 @@
       if (!document.getElementById('apps-modal').classList.contains('hidden')) { closeAppPicker(); return true; }
       if (!document.getElementById('presets-modal').classList.contains('hidden')) { closePresetsModal(); return true; }
       if (!document.getElementById('morning-modal').classList.contains('hidden')) { closeMorningModal(); return true; }
+      if (!document.getElementById('widget-session-modal').classList.contains('hidden')) { closeWidgetSessionModal(); return true; }
       if (document.getElementById('tab-today').classList.contains('hidden')) { switchTab('today'); return true; }
       return false;
     };

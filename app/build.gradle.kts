@@ -13,7 +13,7 @@ android {
         targetSdk = 36
         // Numéro de build GitHub Actions : chaque APK est une vraie mise à jour.
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "1.1.1"
+        versionName = "1.2.0"
     }
 
     signingConfigs {

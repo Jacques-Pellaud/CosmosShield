@@ -265,6 +265,7 @@
       });
       updateReadingTodayCard(totals, info);
       renderWeeklyStats();
+      renderWidgetReadingBanner();
       renderReadingActive();
       renderReadingBooks();
       renderReadingSessions();
@@ -491,6 +492,12 @@
     function startReadingSession(bookId) {
       ensureReadingState();
       if (state.reading.activeSession) { toast('Une session est déjà en cours'); switchTab('reading'); return; }
+      if (widgetReadingBusy()) {
+        toast(widgetReading.pendingStart
+          ? 'Attribue d\'abord ta session widget'
+          : 'Session widget en cours : arrête-la pour choisir le livre');
+        switchTab('reading'); return;
+      }
       const book = state.reading.books.find(b => b.id === bookId);
       if (!book || book.status !== 'reading') return;
       state.reading.activeSession = {
@@ -542,22 +549,25 @@
       document.getElementById('finish-xp-preview').textContent =
         `${pages} ${pages > 1 ? 'pages' : 'page'} • +${computeReadingXp(minutes, pages, finished)} XP` + (finished ? ' (livre terminé !)' : '');
     }
-    function recordReadingSession(book, minutes, pagesRead, endPage) {
+    function recordReadingSession(book, minutes, pagesRead, endPage, opts) {
       const finished = !!(book.totalPages && endPage >= book.totalPages);
       const beforeLevel = readingLevelInfo(readingTotals().totalXp).level;
       const xp = computeReadingXp(minutes, pagesRead, finished);
       book.currentPage = book.totalPages ? Math.min(endPage, book.totalPages) : endPage;
       if (finished) book.status = 'finished';
+      // opts.endedAt : session widget attribuée après coup, datée à sa fin.
+      const endedAt = (opts && opts.endedAt) || Date.now();
+      const dateKey = getDateKey(new Date(endedAt));
       state.reading.sessions.push({
         id: readingUid('sess_'), bookId: book.id,
-        dateKey: getDateKey(), endedAt: Date.now(),
+        dateKey, endedAt,
         minutes, pagesRead, xp
       });
       // Une vraie session coche l'habitude lecture du jour, si elle existe.
       if (minutes >= 10) {
         const habit = state.habits.find(h => h.id === 'hab_book' || h.name.toLowerCase().includes('lecture'));
         if (habit) {
-          const rec = getDayRec();
+          const rec = getDayRec(dateKey);
           if (!rec.completedHabits.includes(habit.id)) rec.completedHabits.push(habit.id);
         }
       }
@@ -581,6 +591,10 @@
     }
     function openManualSessionModal() {
       ensureReadingState();
+      if (widgetReading.startedAt) {
+        toast('Session widget en cours : arrête-la pour choisir le livre');
+        switchTab('reading'); return;
+      }
       const shelf = state.reading.books.filter(b => b.status === 'reading' || b.status === 'paused');
       if (!shelf.length) { toast('Ajoute d\'abord un livre à ton étagère'); openBookModal(); return; }
       document.getElementById('manual-book').innerHTML =
@@ -610,4 +624,180 @@
       }
       state.reading.sessions = state.reading.sessions.filter(s => s.id !== sessionId);
       saveState(); renderReading();
+    }
+
+    // --- Widget « Cosmos Lecture » : session générique (1.2.0) ---
+    // Démarrée sans livre depuis l'écran d'accueil (état natif Prefs),
+    // attribuée à un livre à la fin. Minutes créditées : arrondi au plus
+    // proche, minimum 1 dès 30 s ; en dessous, on propose de jeter.
+    let widgetReading = { startedAt: 0, pendingStart: 0, pendingEnd: 0 };
+    let widgetTimer = null;
+    let widgetSelectedBookId = null;
+
+    function widgetCreditedMinutes(startMs, endMs) {
+      const sec = Math.max(0, (endMs - startMs) / 1000);
+      if (sec < 30) return 0;
+      return Math.max(1, Math.round(sec / 60));
+    }
+    function widgetReadingBusy() {
+      return !!(widgetReading.startedAt || widgetReading.pendingStart);
+    }
+    // Attribution pure (testée) : prépare l'enregistrement sans toucher
+    // à l'état. Retourne null si durée trop courte ou livre invalide.
+    function planWidgetAttribution(book, pendingStart, pendingEnd, pages) {
+      if (!book || !pendingStart || !pendingEnd || pendingEnd <= pendingStart) return null;
+      const minutes = widgetCreditedMinutes(pendingStart, pendingEnd);
+      if (!minutes) return null;
+      const pagesRead = Math.max(0, Math.round(pages || 0));
+      return {
+        minutes, pagesRead,
+        endPage: (book.currentPage || 0) + pagesRead,
+        endedAt: pendingEnd,
+        reactivate: book.status === 'paused'
+      };
+    }
+    function refreshWidgetReading() {
+      if (NATIVE && window.AndroidBridge.getWidgetReading) {
+        const r = nbJson('getWidgetReading');
+        if (r) widgetReading = {
+          startedAt: r.startedAt || 0,
+          pendingStart: r.pendingStart || 0,
+          pendingEnd: r.pendingEnd || 0
+        };
+      }
+      renderWidgetReadingBanner();
+      return widgetReading;
+    }
+    function widgetClock(ms) {
+      return new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    }
+    function renderWidgetReadingBanner() {
+      const banner = document.getElementById('widget-reading-banner');
+      if (!banner) return;
+      if (widgetReading.startedAt) {
+        banner.classList.remove('hidden');
+        banner.innerHTML = `
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-[10px] uppercase tracking-wider font-bold cs-text-accent">Session widget en cours</p>
+              <p class="text-sm font-bold" style="color:var(--cs-text)">Lecture depuis ${widgetClock(widgetReading.startedAt)}</p>
+              <p class="text-[11px] cs-text-dim">Tu choisiras le livre à la fin.</p>
+            </div>
+            <span id="widget-reading-elapsed" class="font-mono-num text-2xl font-extrabold shrink-0" style="color:var(--cs-text)">${formatElapsed(Math.floor((Date.now() - widgetReading.startedAt) / 1000))}</span>
+          </div>
+          <button onclick="stopWidgetReadingFromApp()" class="w-full py-2.5 rounded-xl cs-btn-primary text-xs font-bold active:scale-95">Arrêter et choisir le livre</button>`;
+        if (!widgetTimer) {
+          widgetTimer = setInterval(() => {
+            const el = document.getElementById('widget-reading-elapsed');
+            if (el && widgetReading.startedAt && !document.hidden) {
+              el.textContent = formatElapsed(Math.floor((Date.now() - widgetReading.startedAt) / 1000));
+            }
+          }, 1000);
+        }
+      } else if (widgetReading.pendingStart) {
+        if (widgetTimer) { clearInterval(widgetTimer); widgetTimer = null; }
+        const mins = widgetCreditedMinutes(widgetReading.pendingStart, widgetReading.pendingEnd);
+        banner.classList.remove('hidden');
+        banner.innerHTML = `
+          <div class="min-w-0">
+            <p class="text-[10px] uppercase tracking-wider font-bold cs-text-accent">Session widget à attribuer</p>
+            <p class="text-sm font-bold" style="color:var(--cs-text)">${mins ? mins + ' min' : 'Moins d\'une minute'} de lecture ${widgetClock(widgetReading.pendingStart)} → ${widgetClock(widgetReading.pendingEnd)}</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="openWidgetSessionModal()" class="py-2.5 rounded-xl cs-btn-primary text-xs font-bold active:scale-95">Attribuer</button>
+            <button onclick="discardWidgetSession()" class="py-2.5 rounded-xl cs-bg-danger text-xs font-bold" style="color:var(--cs-danger-text)">Jeter</button>
+          </div>`;
+      } else {
+        if (widgetTimer) { clearInterval(widgetTimer); widgetTimer = null; }
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+    function stopWidgetReadingFromApp() {
+      if (NATIVE && window.AndroidBridge.stopWidgetReading) nb('stopWidgetReading');
+      refreshWidgetReading();
+      if (widgetReading.pendingStart) openWidgetSessionModal();
+    }
+    function openWidgetSessionModal() {
+      ensureReadingState();
+      refreshWidgetReading();
+      if (!widgetReading.pendingStart) return;
+      const mins = widgetCreditedMinutes(widgetReading.pendingStart, widgetReading.pendingEnd);
+      document.getElementById('widget-session-duration').textContent = mins
+        ? `📖 ${mins} min de lecture (${widgetClock(widgetReading.pendingStart)} → ${widgetClock(widgetReading.pendingEnd)})`
+        : 'Session de moins de 30 secondes : trop courte pour compter, tu peux la jeter.';
+      const shelf = state.reading.books.filter(b => b.status === 'reading' || b.status === 'paused');
+      if (!shelf.some(b => b.id === widgetSelectedBookId)) {
+        widgetSelectedBookId = shelf.length === 1 ? shelf[0].id : null;
+      }
+      const list = document.getElementById('widget-session-books');
+      list.innerHTML = shelf.length ? shelf.map(book => `
+        <button data-action="selectWidgetBook" data-id="${book.id}"
+          class="w-full cs-card rounded-2xl px-3 py-2.5 flex items-center gap-3 text-left active:scale-95"
+          style="${book.id === widgetSelectedBookId ? 'border-color:var(--cs-accent);box-shadow:0 0 0 1px var(--cs-accent)' : ''}"
+          aria-pressed="${book.id === widgetSelectedBookId}">
+          ${bookVisual(book, 'w-8 h-12', 'w-8 h-8')}
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-bold truncate" style="color:var(--cs-text)">${esc(book.title)}</span>
+            <span class="block text-[11px] cs-text-dim truncate">${book.author ? esc(book.author) + ' • ' : ''}page ${book.currentPage || 0}${book.totalPages ? ' / ' + book.totalPages : ''}${book.status === 'paused' ? ' • en pause (sera réactivé)' : ''}</span>
+          </span>
+          ${book.id === widgetSelectedBookId ? '<i data-lucide="check-circle-2" class="w-5 h-5 cs-text-accent shrink-0"></i>' : ''}
+        </button>`).join('')
+        : `<p class="text-xs cs-text-dim text-center">Aucun livre en cours. Ajoute-en un, ta session reste en attente.</p>
+           <button onclick="closeWidgetSessionModal(); openBookModal()" class="w-full py-2.5 rounded-xl cs-btn-primary text-xs font-bold">Ajouter un livre</button>`;
+      document.getElementById('widget-session-pages').value = '';
+      updateWidgetSessionPreview();
+      showModal('widget-session-modal');
+      if (window.lucide) lucide.createIcons();
+    }
+    function closeWidgetSessionModal() { hideModal('widget-session-modal'); }
+    function selectWidgetBook(bookId) {
+      widgetSelectedBookId = bookId;
+      openWidgetSessionModal();
+    }
+    function updateWidgetSessionPreview() {
+      const el = document.getElementById('widget-session-preview');
+      const validate = document.getElementById('widget-session-validate');
+      const book = state.reading.books.find(b => b.id === widgetSelectedBookId);
+      const pages = Math.max(0, parseInt(document.getElementById('widget-session-pages').value, 10) || 0);
+      const plan = book && planWidgetAttribution(book, widgetReading.pendingStart, widgetReading.pendingEnd, pages);
+      if (!plan) {
+        el.textContent = widgetCreditedMinutes(widgetReading.pendingStart, widgetReading.pendingEnd)
+          ? 'Choisis le livre lu'
+          : '';
+        validate.disabled = true;
+        validate.style.opacity = '0.4';
+        return;
+      }
+      const finished = !!(book.totalPages && plan.endPage >= book.totalPages);
+      el.textContent = `${plan.minutes} min • ${plan.pagesRead} ${plan.pagesRead > 1 ? 'pages' : 'page'} • +${computeReadingXp(plan.minutes, plan.pagesRead, finished)} XP` +
+        (finished ? ' (livre terminé !)' : '');
+      validate.disabled = false;
+      validate.style.opacity = '';
+    }
+    function validateWidgetSession() {
+      ensureReadingState();
+      const book = state.reading.books.find(b => b.id === widgetSelectedBookId);
+      const pages = Math.max(0, parseInt(document.getElementById('widget-session-pages').value, 10) || 0);
+      const plan = book && planWidgetAttribution(book, widgetReading.pendingStart, widgetReading.pendingEnd, pages);
+      if (!plan) { toast('Choisis le livre lu'); return; }
+      if (plan.reactivate) book.status = 'reading';
+      // On efface l'attente native d'abord : pas de double attribution.
+      if (NATIVE && window.AndroidBridge.clearWidgetPending) nb('clearWidgetPending');
+      widgetReading = { startedAt: 0, pendingStart: 0, pendingEnd: 0 };
+      widgetSelectedBookId = null;
+      closeWidgetSessionModal();
+      recordReadingSession(book, plan.minutes, plan.pagesRead, plan.endPage, { endedAt: plan.endedAt });
+      renderWidgetReadingBanner();
+    }
+    function discardWidgetSession() {
+      const mins = widgetCreditedMinutes(widgetReading.pendingStart, widgetReading.pendingEnd);
+      if (mins > 2 && !confirm(`Jeter cette session de ${mins} min sans l'enregistrer ?`)) return;
+      if (NATIVE && window.AndroidBridge.clearWidgetPending) nb('clearWidgetPending');
+      widgetReading = { startedAt: 0, pendingStart: 0, pendingEnd: 0 };
+      widgetSelectedBookId = null;
+      closeWidgetSessionModal();
+      renderWidgetReadingBanner();
+      toast('Session widget jetée');
     }

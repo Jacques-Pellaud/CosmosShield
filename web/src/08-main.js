@@ -43,6 +43,7 @@
         toast('Données illisibles mises en quarantaine : exporte-les depuis les Réglages si besoin');
       }
       refreshPermissions(); refreshSession();
+      refreshWidgetReading();
       window.__nativeIntent();
       setInterval(() => syncAndroidUsageStats(), 60000);
       lucide.createIcons();
