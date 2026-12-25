@@ -140,11 +140,19 @@ class MainActivity : Activity() {
             pendingCameraUri = null
             pendingCameraFile = null
             pendingCameraMediaStore = false
+            val thumbnail = data?.extras?.get("data") as? Bitmap
             if (uri != null) {
-                processCover(uri)
-            } else if (resultCode == RESULT_OK) {
+                processCover(uri, thumbnail)
+            } else if (thumbnail != null) {
+                processCover(null, thumbnail)
+            } else {
+                val detail = if (resultCode == RESULT_OK) {
+                    "appareil photo sans image"
+                } else {
+                    "retour sans photo (code $resultCode)"
+                }
                 web.evaluateJavascript(
-                    "window.__onCoverError && window.__onCoverError('appareil photo sans image')", null
+                    "window.__onCoverError && window.__onCoverError('$detail')", null
                 )
             }
             return
@@ -189,25 +197,35 @@ class MainActivity : Activity() {
      * à la page. Fait côté natif car la WebView ne lit pas les URI
      * content:// du sélecteur (allowContentAccess désactivé).
      */
-    private fun processCover(uri: Uri) {
+    private fun processCover(uri: Uri?, thumbnail: Bitmap? = null) {
         Thread {
             var errorDetail: String? = null
             val dataUrl = try {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                contentResolver.openInputStream(uri)?.use {
-                    BitmapFactory.decodeStream(it, null, bounds)
+                var bmp: Bitmap? = null
+                var orientation = ExifInterface.ORIENTATION_NORMAL
+                if (uri != null) {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, bounds)
+                    }
+                    var sample = 1
+                    while (bounds.outWidth / (sample * 2) >= 720 && bounds.outHeight / (sample * 2) >= 1080) sample *= 2
+                    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                    bmp = contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, opts)
+                    }
+                    if (bmp != null) {
+                        orientation = contentResolver.openInputStream(uri)?.use {
+                            ExifInterface(it).getAttributeInt(
+                                ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+                            )
+                        } ?: ExifInterface.ORIENTATION_NORMAL
+                    }
                 }
-                var sample = 1
-                while (bounds.outWidth / (sample * 2) >= 720 && bounds.outHeight / (sample * 2) >= 1080) sample *= 2
-                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                var bmp = contentResolver.openInputStream(uri)?.use {
-                    BitmapFactory.decodeStream(it, null, opts)
-                } ?: throw IllegalStateException("image illisible")
-                val orientation = contentResolver.openInputStream(uri)?.use {
-                    ExifInterface(it).getAttributeInt(
-                        ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
-                    )
-                } ?: ExifInterface.ORIENTATION_NORMAL
+                // Secours : miniature renvoyée par l'app photo quand le
+                // fichier de destination n'a pas été écrit.
+                if (bmp == null) bmp = thumbnail
+                if (bmp == null) throw IllegalStateException("image illisible ou absente")
                 val degrees = when (orientation) {
                     ExifInterface.ORIENTATION_ROTATE_90 -> 90f
                     ExifInterface.ORIENTATION_ROTATE_180 -> 180f
