@@ -745,6 +745,9 @@
           </div>
         </div>
 
+        <!-- Session widget générique : en cours ou à attribuer (1.2.0) -->
+        <div id="widget-reading-banner" class="hidden cs-card rounded-2xl p-4 space-y-3" style="border-color:var(--cs-accent-border)"></div>
+
         <!-- Session en cours -->
         <div id="reading-active-card" class="hidden cs-card rounded-2xl p-4 space-y-3" style="border-color:var(--cs-accent-border)">
           <div class="flex items-center justify-between gap-3">
@@ -1271,6 +1274,29 @@
       </div>
       <p id="finish-xp-preview" class="text-xs font-bold cs-text-accent text-center">+0 XP</p>
       <button onclick="saveFinishedReadingSession()" class="w-full py-3 rounded-2xl cs-btn-primary font-extrabold text-sm active:scale-95">Valider la session</button>
+    </div>
+  </div>
+
+  <!-- MODALE ATTRIBUTION SESSION WIDGET (1.2.0) -->
+  <div id="widget-session-modal" role="dialog" aria-modal="true" aria-label="Quel livre as-tu lu ?" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
+    <div class="w-full max-w-sm cs-modal-card rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="book-check" class="w-5 h-5 cs-text-accent"></i>
+          <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Quel livre as-tu lu ?</h2>
+        </div>
+        <button aria-label="Fermer" onclick="closeWidgetSessionModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p id="widget-session-duration" class="text-sm font-bold text-center cs-text-accent">Session widget</p>
+      <div id="widget-session-books" class="space-y-2"></div>
+      <label class="block space-y-1">
+        <span class="text-[11px] font-semibold cs-text-sub">Pages lues (optionnel)</span>
+        <input id="widget-session-pages" type="number" min="0" inputmode="numeric" placeholder="0" oninput="updateWidgetSessionPreview()" class="w-full cs-input rounded-xl px-3 py-2.5 text-sm" />
+      </label>
+      <p id="widget-session-preview" class="text-xs font-bold cs-text-accent text-center"></p>
+      <button id="widget-session-validate" onclick="validateWidgetSession()" class="w-full py-3 rounded-2xl cs-btn-primary font-extrabold text-sm active:scale-95">Valider la session</button>
+      <button onclick="discardWidgetSession()" class="w-full py-2.5 rounded-2xl cs-bg-danger text-xs font-bold" style="color:var(--cs-danger-text)">Jeter cette session</button>
+      <p class="text-[11px] cs-text-dim text-center">Fermer sans valider ne perd rien : la session reste à attribuer dans l'onglet Lecture.</p>
     </div>
   </div>
 

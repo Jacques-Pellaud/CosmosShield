@@ -75,6 +75,19 @@
                 android:resource="@xml/widget_cosmos_info" />
         </receiver>
 
+        <!-- Widget « Cosmos Lecture » : bouton Lire (1.2.0) -->
+        <receiver
+            android:name=".ReadingWidget"
+            android:exported="true"
+            android:label="@string/widget_reading_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.cosmos.shield.WIDGET_READING_START" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_reading_info" />
+        </receiver>
+
         <!-- Tuile Quick Settings bouclier (phase 5) -->
         <service
             android:name=".ShieldTileService"

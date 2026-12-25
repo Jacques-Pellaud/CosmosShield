@@ -272,6 +272,24 @@ class NativeBridge(private val act: MainActivity) {
     fun setWidgetSummary(json: String) {
         Prefs.setWidgetSummary(ctx, json)
         CosmosWidget.refreshAll(ctx)
+        ReadingWidget.refreshAll(ctx)
+    }
+
+    // --- Widget « Cosmos Lecture » : session générique (1.2.0) ---
+    @JavascriptInterface
+    fun getWidgetReading(): String = Prefs.widgetReadingJson(ctx)
+
+    @JavascriptInterface
+    fun stopWidgetReading(): String {
+        Prefs.stopWidgetReading(ctx)
+        ReadingWidget.refreshAll(ctx)
+        return Prefs.widgetReadingJson(ctx)
+    }
+
+    @JavascriptInterface
+    fun clearWidgetPending() {
+        Prefs.clearWidgetPending(ctx)
+        ReadingWidget.refreshAll(ctx)
     }
 
     @JavascriptInterface

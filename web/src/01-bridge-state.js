@@ -116,9 +116,16 @@
         const streak = typeof readingStreak === 'function' ? readingStreak(sessions, todayKey) : 0;
         const rec = state.history[todayKey];
         const done = rec && rec.completedHabits ? rec.completedHabits.length : 0;
+        // Session de livre active : le widget Lecture ne doit pas démarrer
+        // une session générique en parallèle, il reflète celle-ci.
+        const active = state.reading && state.reading.activeSession;
+        const activeBook = active && state.reading.books.find(b => b.id === active.bookId);
         nb('setWidgetSummary', JSON.stringify({
           dateKey: todayKey, todayMin, goalMin: (state.reading && state.reading.goalMin) || 15,
-          streak, habitsDone: done, habitsTotal: state.habits.length
+          streak, habitsDone: done, habitsTotal: state.habits.length,
+          activeTitle: activeBook ? activeBook.title : '',
+          activePaused: !!(active && active.pausedAt),
+          activeStartedAt: active ? active.startedAt : 0
         }));
       } catch (e) { /* widget best-effort */ }
     }
