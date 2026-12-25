@@ -20,6 +20,7 @@ import android.util.Base64
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.JsResult
 import android.webkit.ValueCallback
 import android.webkit.RenderProcessGoneDetail
@@ -104,16 +105,34 @@ class MainActivity : ComponentActivity() {
             webChromeClient = DialogChromeClient()
             addJavascriptInterface(bridge, "AndroidBridge")
         }
-        // Edge-to-edge (imposé dès targetSdk 35) : la WebView reste sous
-        // les barres système grâce au padding des insets.
+        // Edge-to-edge (imposé dès targetSdk 35) : le padding des insets
+        // va sur un conteneur plein écran, pas sur la WebView. Le header
+        // (sticky) et la nav (fixed) se positionnent par rapport au
+        // viewport de la WebView : si le padding est sur la WebView, ils
+        // passent sous les barres système (bug 1.1). Dans un conteneur
+        // paddé, le viewport entier est entre les barres, donc header,
+        // nav, modales et toast sont tous au bon endroit.
+        val root = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            addView(
+                web,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
         if (Build.VERSION.SDK_INT >= 30) {
-            web.setOnApplyWindowInsetsListener { v, insets ->
+            root.setOnApplyWindowInsetsListener { v, insets ->
                 val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars())
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                // Clavier : en edge-to-edge adjustResize ne redimensionne
+                // plus, on remonte le bas du conteneur au-dessus de l'IME.
+                val ime = insets.getInsets(android.view.WindowInsets.Type.ime())
+                v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
                 insets
             }
         }
-        setContentView(web)
+        setContentView(root)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
