@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -139,7 +140,13 @@ class MainActivity : Activity() {
             pendingCameraUri = null
             pendingCameraFile = null
             pendingCameraMediaStore = false
-            if (uri != null) processCover(uri)
+            if (uri != null) {
+                processCover(uri)
+            } else if (resultCode == RESULT_OK) {
+                web.evaluateJavascript(
+                    "window.__onCoverError && window.__onCoverError('appareil photo sans image')", null
+                )
+            }
             return
         }
         if (requestCode != REQ_FILE) return
@@ -269,9 +276,17 @@ class MainActivity : Activity() {
             if (mediaUri != null) {
                 val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
                     putExtra(MediaStore.EXTRA_OUTPUT, mediaUri)
+                    clipData = ClipData.newRawUri("", mediaUri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 }
-                if (packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).isNotEmpty()) {
+                val cameraApps = packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                if (cameraApps.isNotEmpty()) {
+                    for (info in cameraApps) {
+                        grantUriPermission(
+                            info.activityInfo.packageName, mediaUri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        )
+                    }
                     pendingCameraUri = mediaUri
                     pendingCameraFile = null
                     pendingCameraMediaStore = true
@@ -291,6 +306,7 @@ class MainActivity : Activity() {
             .build()
         val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
             putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            clipData = ClipData.newRawUri("", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
         val activities = packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
