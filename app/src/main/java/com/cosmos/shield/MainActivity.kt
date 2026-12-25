@@ -8,10 +8,14 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.graphics.Color
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Base64
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.View
@@ -24,6 +28,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.URLConnection
@@ -34,6 +39,7 @@ class MainActivity : Activity() {
         const val EXTRA_OPEN = "open"
         private const val REQ_NOTIF = 7
         private const val REQ_FILE = 8
+        private const val REQ_COVER = 9
         private const val HOST = "appassets.androidplatform.net"
     }
 
@@ -109,6 +115,20 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_COVER) {
+            val picked = data?.data
+            val cameraFile = pendingCameraFile
+            val uri: Uri? = when {
+                resultCode != RESULT_OK -> null
+                picked != null -> picked
+                cameraFile != null && cameraFile.exists() && cameraFile.length() > 0 -> pendingCameraUri
+                else -> null
+            }
+            pendingCameraUri = null
+            pendingCameraFile = null
+            if (uri != null) processCover(uri)
+            return
+        }
         if (requestCode != REQ_FILE) return
         val callback = fileChooserCallback
         fileChooserCallback = null
@@ -124,6 +144,90 @@ class MainActivity : Activity() {
         pendingCameraUri = null
         pendingCameraFile = null
         callback?.onReceiveValue(result)
+    }
+
+    /** Sélecteur couverture appelé par le pont natif (thread UI). */
+    fun pickCoverImage() {
+        val gallery = Intent(Intent.ACTION_GET_CONTENT).apply {
+            type = "image/*"
+            addCategory(Intent.CATEGORY_OPENABLE)
+        }
+        val chooser = Intent.createChooser(gallery, "Photo de couverture")
+        cameraIntent()?.let { chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(it)) }
+        try {
+            startActivityForResult(chooser, REQ_COVER)
+        } catch (e: Exception) {
+            pendingCameraUri = null
+            pendingCameraFile = null
+            web.evaluateJavascript("window.__onCoverError && window.__onCoverError()", null)
+        }
+    }
+
+    /**
+     * Lit la photo, corrige l'orientation EXIF, recadre au format
+     * couverture 2:3, réduit à 360x540 JPEG et renvoie une data URL
+     * à la page. Fait côté natif car la WebView ne lit pas les URI
+     * content:// du sélecteur (allowContentAccess désactivé).
+     */
+    private fun processCover(uri: Uri) {
+        Thread {
+            val dataUrl = try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, bounds)
+                }
+                var sample = 1
+                while (bounds.outWidth / (sample * 2) >= 720 && bounds.outHeight / (sample * 2) >= 1080) sample *= 2
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                var bmp = contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, opts)
+                } ?: throw IllegalStateException("image illisible")
+                val orientation = contentResolver.openInputStream(uri)?.use {
+                    ExifInterface(it).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+                    )
+                } ?: ExifInterface.ORIENTATION_NORMAL
+                val degrees = when (orientation) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+                if (degrees != 0f) {
+                    val matrix = Matrix().apply { postRotate(degrees) }
+                    bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, matrix, true)
+                }
+                // Recadrage centré 2:3
+                val ratio = 2f / 3f
+                val cropW: Int
+                val cropH: Int
+                if (bmp.width.toFloat() / bmp.height > ratio) {
+                    cropH = bmp.height
+                    cropW = (cropH * ratio).toInt()
+                } else {
+                    cropW = bmp.width
+                    cropH = (cropW / ratio).toInt()
+                }
+                val cropped = Bitmap.createBitmap(
+                    bmp, (bmp.width - cropW) / 2, (bmp.height - cropH) / 2, cropW, cropH
+                )
+                val scaled = Bitmap.createScaledBitmap(cropped, 360, 540, true)
+                val out = ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            } catch (e: Exception) {
+                null
+            }
+            runOnUiThread {
+                if (dataUrl != null) {
+                    web.evaluateJavascript(
+                        "window.__onCoverPicked && window.__onCoverPicked('$dataUrl')", null
+                    )
+                } else {
+                    web.evaluateJavascript("window.__onCoverError && window.__onCoverError()", null)
+                }
+            }
+        }.start()
     }
 
     /**
