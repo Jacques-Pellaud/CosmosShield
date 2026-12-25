@@ -1185,9 +1185,9 @@
           <i data-lucide="book-open" class="w-8 h-8"></i>
         </div>
         <div class="space-y-2">
-          <label for="book-cover-input" class="px-3.5 py-2.5 rounded-xl cs-btn-primary text-xs font-bold flex items-center gap-2 cursor-pointer active:scale-95">
+          <button type="button" onclick="pickCoverPhoto()" class="px-3.5 py-2.5 rounded-xl cs-btn-primary text-xs font-bold flex items-center gap-2 active:scale-95">
             <i data-lucide="camera" class="w-4 h-4"></i> Photographier la couverture
-          </label>
+          </button>
           <input id="book-cover-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="onCoverSelected(this)" />
           <button id="book-cover-remove" onclick="removeCover()" class="hidden text-[11px] font-semibold cs-text-danger">Retirer la photo</button>
           <p class="text-[11px] cs-text-dim leading-snug">Appareil photo ou galerie. La photo est réduite et gardée uniquement sur ton téléphone.</p>
@@ -2807,7 +2807,21 @@
       document.getElementById('book-cover-input').value = '';
       renderCoverPreview();
     }
-    // Photo choisie/prise : recadrée 2:3, réduite à 360x540 JPEG,
+    // Dans l'app Android, le natif lit et réduit la photo lui-même :
+    // la WebView ne peut pas lire les URI content:// du sélecteur.
+    function pickCoverPhoto() {
+      if (NATIVE && window.AndroidBridge.pickCover) { nb('pickCover'); }
+      else document.getElementById('book-cover-input').click();
+    }
+    window.__onCoverPicked = function (dataUrl) {
+      pendingCover = dataUrl;
+      renderCoverPreview();
+      toast('Couverture ajoutée');
+    };
+    window.__onCoverError = function () {
+      toast('Photo illisible, réessaie avec une autre image');
+    };
+    // Repli navigateur web : photo recadrée 2:3, réduite à 360x540 JPEG,
     // stockée en data URL locale (quelques dizaines de Ko par livre).
     async function onCoverSelected(input) {
       const file = input.files && input.files[0];
@@ -2847,7 +2861,9 @@
       return planetOrb(book, orbClass);
     }
     function planetOrb(book, sizeClass) {
-      const idx = Math.abs(String(book.id).split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % READING_PLANETS.length;
+      const seed = String(book.title || '') + '|' + String(book.id);
+      let h = 0; for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+      const idx = h % READING_PLANETS.length;
       const colors = READING_PLANETS[idx];
       return `<div class="${sizeClass} rounded-full shrink-0" title="${esc(book.title)}" style="background:radial-gradient(circle at 32% 30%, ${colors[0]}, ${colors[1]} 72%);box-shadow:inset -4px -4px 8px rgba(0,0,0,0.35)"></div>`;
     }
@@ -2950,7 +2966,7 @@
               : `<button onclick="startReadingSession('${book.id}')" ${paused ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl cs-btn-primary text-xs font-bold shrink-0 active:scale-95" style="${paused ? 'opacity:0.4' : ''}">Lire</button>`}
           </div>
           ${pct !== null ? `<div class="w-full h-1.5 rounded-full overflow-hidden" style="background:var(--cs-grid-empty)"><div class="h-full" style="width:${pct}%;background:linear-gradient(to right, var(--cs-accent), var(--cs-accent2))"></div></div>` : ''}
-          <div class="flex gap-1.5 text-[10px] font-semibold">
+          <div class="flex flex-wrap gap-1.5 text-[10px] font-semibold">
             <button onclick="openBookModal('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i>Éditer</button>
             <button onclick="toggleBookPaused('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="${paused ? 'play' : 'pause'}" class="w-3 h-3"></i>${paused ? 'Reprendre' : 'Pause'}</button>
             <button onclick="finishBook('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i>Terminé</button>
