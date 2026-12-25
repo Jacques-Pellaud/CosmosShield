@@ -2,7 +2,7 @@
 <html lang="fr" data-theme="warrior" data-mode="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" id="meta-theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -19,6 +19,8 @@
     .font-mono-num { font-family: 'JetBrains Mono', monospace; }
     input, textarea, select, .select-text { -webkit-user-select: text; user-select: text; }
     button:disabled { pointer-events: none; }
+    button { min-height: 36px; }
+    :focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
     main-tab { display: block; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -610,7 +612,7 @@
                 <span id="screentime-target-label" class="text-xs cs-text-sub">/ Max 2.0h</span>
               </div>
             </div>
-            <button onclick="syncAndroidUsageStats()" class="px-3 py-1.5 rounded-xl cs-btn-subtle text-xs font-semibold flex items-center gap-1.5 active:scale-95">
+            <button onclick="syncAndroidUsageStats(true)" class="px-3 py-1.5 rounded-xl cs-btn-subtle text-xs font-semibold flex items-center gap-1.5 active:scale-95">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sync
             </button>
           </div>
@@ -676,12 +678,12 @@
       <!-- ================= TAB 2 : GRILLES MOIS ================= -->
       <main-tab id="tab-grids" class="hidden space-y-5">
         <div class="cs-card rounded-2xl p-3.5 flex items-center justify-between">
-          <button onclick="changeMonth(-1)" class="p-2 rounded-xl cs-btn-subtle"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+          <button aria-label="Mois précédent" onclick="changeMonth(-1)" class="p-2 rounded-xl cs-btn-subtle"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
           <div class="text-center">
             <h3 id="grid-month-title" class="text-sm font-bold capitalize" style="color:var(--cs-text)">Octobre 2026</h3>
             <p class="text-[10px] cs-text-dim">Clique sur un jour pour voir son bilan</p>
           </div>
-          <button onclick="changeMonth(1)" class="p-2 rounded-xl cs-btn-subtle"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+          <button aria-label="Mois suivant" onclick="changeMonth(1)" class="p-2 rounded-xl cs-btn-subtle"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
         </div>
 
         <!-- GRID MAP VERT (HABITUDES) -->
@@ -785,6 +787,12 @@
           <p id="reading-goal-label" class="text-[11px] cs-text-dim">Objectif : 15 minutes. Ouvrir le livre, c'est déjà réussir.</p>
         </div>
 
+        <!-- Statistiques hebdomadaires (phase 5) -->
+        <div class="cs-card rounded-2xl p-4 space-y-2.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider cs-text-sub">Cette semaine</h3>
+          <div id="reading-week-stats"></div>
+        </div>
+
         <!-- Étagère : livres en cours (plusieurs en parallèle) -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
@@ -861,6 +869,17 @@
         <div id="shield-warning" class="hidden cs-card rounded-2xl p-3 flex items-center justify-between gap-3" style="border-color:var(--cs-warn)">
           <p class="text-[11px] cs-text-warn leading-snug">⚠️ Active l'accès aux données d'utilisation et l'affichage par-dessus les autres apps pour que le bouclier fonctionne.</p>
           <button onclick="switchTab('settings')" class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0" style="background:var(--cs-warn);color:#000">Réglages</button>
+        </div>
+        <!-- Pause planifiée du bouclier (phase 5) -->
+        <div class="cs-card rounded-2xl p-4 space-y-2.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider cs-text-sub">Pause du bouclier</h3>
+          <p id="shield-pause-status" class="text-[11px] cs-text-dim">Bouclier actif.</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="setShieldPauseOption('1h')" class="px-2.5 py-1.5 rounded-lg cs-btn-subtle text-[11px] font-bold">1 heure</button>
+            <button onclick="setShieldPauseOption('tomorrow')" class="px-2.5 py-1.5 rounded-lg cs-btn-subtle text-[11px] font-bold">Jusqu’à demain 7 h</button>
+            <button onclick="setShieldPauseCustom()" class="px-2.5 py-1.5 rounded-lg cs-btn-subtle text-[11px] font-bold">Durée au choix…</button>
+            <button id="shield-pause-cancel" onclick="cancelShieldPause()" class="hidden px-2.5 py-1.5 rounded-lg cs-bg-danger text-[11px] font-bold" style="color:var(--cs-danger-text)">Annuler la pause</button>
+          </div>
         </div>
         <div id="shield-apps-list" class="space-y-2.5"></div>
         <div id="add-app-web" class="cs-card rounded-2xl p-3.5 flex gap-2">
@@ -1127,9 +1146,12 @@
         <div class="cs-card rounded-2xl p-4 space-y-3">
           <h3 class="text-sm font-bold flex items-center gap-2" style="color:var(--cs-text)"><i data-lucide="database-backup" class="w-4 h-4 cs-text-accent"></i> Sauvegarde de mes données</h3>
           <p class="text-xs cs-text-sub leading-relaxed">Tout vit sur ton téléphone. Exporte avant de désinstaller l'app (par exemple pour une mise à jour qui l'exige), puis réimporte après réinstallation : habitudes, historique, livres et couvertures reviennent.</p>
-          <button onclick="exportData()" class="w-full py-2.5 rounded-xl cs-btn-primary text-xs font-bold">Exporter mes données (copier)</button>
-          <textarea id="import-data" rows="3" placeholder="Colle ici une sauvegarde exportée…" class="w-full cs-input rounded-xl px-3 py-2.5 text-xs"></textarea>
+          <button onclick="exportData()" class="w-full py-2.5 rounded-xl cs-btn-primary text-xs font-bold">Exporter vers un fichier</button>
+          <button onclick="exportDataClipboard()" class="w-full py-2.5 rounded-xl cs-btn-subtle text-xs font-bold">Exporter (copier dans le presse-papiers)</button>
+          <button onclick="importDataFile()" class="w-full py-2.5 rounded-xl cs-btn-subtle text-xs font-bold">Importer depuis un fichier</button>
+          <textarea id="import-data" rows="3" placeholder="…ou colle ici une sauvegarde exportée" class="w-full cs-input rounded-xl px-3 py-2.5 text-xs"></textarea>
           <button onclick="importData()" class="w-full py-2.5 rounded-xl cs-btn-subtle text-xs font-bold">Importer la sauvegarde collée</button>
+          <button id="restore-backup-btn" onclick="restorePreImportBackup()" class="hidden w-full py-2.5 rounded-xl cs-btn-subtle text-xs font-bold">Restaurer l’état d’avant le dernier import</button>
         </div>
 
         <!-- RÉINITIALISATION -->
@@ -1171,7 +1193,7 @@
           <i data-lucide="calendar" class="w-3.5 h-3.5 cs-text-accent"></i>
           <span id="day-bubble-title" class="text-xs font-bold capitalize" style="color:var(--cs-text)">15 Oct. 2026</span>
         </div>
-        <button onclick="hideDayBubble()" class="p-1 rounded-lg cs-text-dim hover:opacity-80"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+        <button aria-label="Fermer le détail du jour" onclick="hideDayBubble()" class="p-1 rounded-lg cs-text-dim hover:opacity-80"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
       </div>
       <div id="day-bubble-content" class="space-y-1.5 text-xs"></div>
       <div id="day-bubble-arrow"></div>
@@ -1179,14 +1201,14 @@
   </div>
 
   <!-- MODALE LIVRE (AJOUT / ÉDITION) -->
-  <div id="book-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div id="book-modal" role="dialog" aria-modal="true" aria-label="Livre" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full max-w-md cs-modal-card rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar">
       <div class="flex items-center justify-between">
         <div>
           <h2 id="book-modal-title" class="text-base font-extrabold" style="color:var(--cs-text)">Ajouter un livre</h2>
           <p class="text-[11px] cs-text-dim">Une nouvelle planète dans ton système.</p>
         </div>
-        <button onclick="closeBookModal()" class="p-1.5 rounded-xl cs-btn-subtle"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closeBookModal()" class="p-1.5 rounded-xl cs-btn-subtle"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <input type="hidden" id="book-edit-id" value="" />
       <div class="flex items-center gap-4">
@@ -1227,14 +1249,14 @@
   </div>
 
   <!-- MODALE FIN DE SESSION -->
-  <div id="finish-reading-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
+  <div id="finish-reading-modal" role="dialog" aria-modal="true" aria-label="Fin de session" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
     <div class="w-full max-w-sm cs-modal-card rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <i data-lucide="book-check" class="w-5 h-5 cs-text-accent"></i>
           <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Fin de session</h2>
         </div>
-        <button onclick="closeFinishReadingModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closeFinishReadingModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <p id="finish-reading-book" class="text-xs cs-text-sub">Livre</p>
       <div class="grid grid-cols-2 gap-2.5">
@@ -1253,14 +1275,14 @@
   </div>
 
   <!-- MODALE SESSION MANUELLE -->
-  <div id="manual-session-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
+  <div id="manual-session-modal" role="dialog" aria-modal="true" aria-label="Session manuelle" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
     <div class="w-full max-w-sm cs-modal-card rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <i data-lucide="history" class="w-5 h-5 cs-text-accent"></i>
           <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Session oubliée</h2>
         </div>
-        <button onclick="closeManualSessionModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closeManualSessionModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <p class="text-xs cs-text-sub">Tu as lu sans lancer le minuteur ? Enregistre-la ici, elle compte pour aujourd'hui.</p>
       <div class="space-y-2.5">
@@ -1281,14 +1303,14 @@
   </div>
 
   <!-- MODALE PRESETS & CUSTOM -->
-  <div id="presets-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div id="presets-modal" role="dialog" aria-modal="true" aria-label="Presets d’habitudes" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full max-w-md cs-modal-card rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar">
       <div class="flex items-center justify-between">
         <div>
           <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Activer des Presets ou Custom</h2>
           <p class="text-[11px] cs-text-dim">Tout commence à zéro. Choisis tes objectifs :</p>
         </div>
-        <button onclick="closePresetsModal()" class="p-1.5 rounded-xl cs-btn-subtle"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closePresetsModal()" class="p-1.5 rounded-xl cs-btn-subtle"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
       <div class="space-y-2">
@@ -1317,7 +1339,7 @@
   </div>
 
   <!-- MODALE BREATH GATE -->
-  <div id="breath-modal" class="fixed inset-0 z-50 hidden flex flex-col items-center justify-between p-6 text-center" style="background:var(--cs-bg)">
+  <div id="breath-modal" role="dialog" aria-modal="true" aria-label="Pause respiration" class="fixed inset-0 z-50 hidden flex flex-col items-center justify-between p-6 text-center" style="background:var(--cs-bg)">
     <div class="w-full flex items-center justify-between pt-2">
       <span id="breath-standard-badge" class="text-[10px] font-mono-num uppercase px-3 py-1 rounded-full cs-badge">SAS DE RESPIRATION</span>
       <span id="breath-sleep-badge" class="hidden text-[10px] font-mono-num uppercase px-3 py-1 rounded-full cs-badge" style="color:var(--cs-warn-text);border-color:rgba(245,158,11,0.4);background:rgba(245,158,11,0.15)">🌙 BLOCUS DU SOMMEIL</span>
@@ -1365,14 +1387,14 @@
   </div>
 
   <!-- MODALE BILAN MATINAL -->
-  <div id="morning-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
+  <div id="morning-modal" role="dialog" aria-modal="true" aria-label="Routine du matin" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
     <div class="w-full max-w-sm cs-card rounded-3xl p-5 space-y-4" style="border-color:var(--cs-warn)">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <i data-lucide="sunrise" class="w-5 h-5 cs-text-warn"></i>
           <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Bilan du Matin</h2>
         </div>
-        <button onclick="closeMorningModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closeMorningModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <p class="text-xs cs-text-sub">Enregistre ton sommeil de la nuit et valide la journée d'hier.</p>
 
@@ -1399,7 +1421,7 @@
   </div>
 
   <!-- MODALE GUIDAGE PARAMÈTRES RESTREINTS (ANDROID 13+) -->
-  <div id="restricted-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
+  <div id="restricted-modal" role="dialog" aria-modal="true" aria-label="Réglages restreints" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
     <div class="w-full max-w-sm cs-card rounded-3xl p-5 space-y-4 shadow-2xl" style="border-color:var(--cs-accent-border)">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -1408,7 +1430,7 @@
           </div>
           <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Déblocage Android 13+</h2>
         </div>
-        <button onclick="closeRestrictedModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closeRestrictedModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
       <p class="text-xs cs-text-sub leading-relaxed">
@@ -1441,11 +1463,11 @@
   </div>
 
   <!-- MODALE CHOIX D'APPLICATIONS (NATIF) -->
-  <div id="apps-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-end justify-center">
+  <div id="apps-modal" role="dialog" aria-modal="true" aria-label="Choisir une application" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-end justify-center">
     <div class="w-full max-w-md cs-modal-card rounded-t-3xl p-5 space-y-3 max-h-[88vh] flex flex-col">
       <div class="flex items-center justify-between">
         <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Applications à surveiller</h2>
-        <button onclick="closeAppPicker()" class="p-1.5 rounded-xl cs-btn-subtle"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closeAppPicker()" class="p-1.5 rounded-xl cs-btn-subtle"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <input id="apps-search" type="text" oninput="renderAppPicker()" placeholder="Rechercher..." class="w-full cs-input rounded-xl px-3 py-2 text-xs" />
       <div id="apps-picker-list" class="space-y-1.5 overflow-y-auto no-scrollbar min-h-0 flex-1"></div>
@@ -1455,8 +1477,7 @@
 
   <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] max-w-[90%] px-4 py-2 rounded-xl cs-card text-xs text-center shadow-lg" style="color:var(--cs-text)"></div>
 
-  <script>
-    // --- 1. PONT NATIF ANDROID (AndroidBridge injecté par MainActivity) ---
+  <script>    // --- 1. PONT NATIF ANDROID (AndroidBridge injecté par MainActivity) ---
     const NATIVE = typeof window.AndroidBridge !== 'undefined';
     function nb(method, ...args) {
       try { return window.AndroidBridge[method](...args); } catch (e) { console.error('AndroidBridge.' + method, e); return null; }
@@ -1495,14 +1516,32 @@
     ];
 
     const STORAGE_KEY = 'cosmos_android_v3_state';
+    const SCHEMA_VERSION = 2;
+    const QUARANTINE_KEY = 'cosmos_state_quarantine';
+    const PRE_IMPORT_BACKUP_KEY = 'cosmos_backup_before_import';
+    let stateWasQuarantined = false;
     const THEME_KEY = 'cosmos_theme';
     const MODE_KEY = 'cosmos_mode';
 
+    function defaultState() {
+      return { schemaVersion: SCHEMA_VERSION, habits: [], detox: [], history: {}, shieldApps: JSON.parse(JSON.stringify(DEFAULT_APPS)), reading: defaultReadingState() };
+    }
+    // Forme minimale attendue d'un état (import + chargement).
+    function isValidStateShape(v) {
+      return !!v && typeof v === 'object' && !Array.isArray(v) &&
+        Array.isArray(v.habits) && Array.isArray(v.detox) &&
+        !!v.history && typeof v.history === 'object' && !Array.isArray(v.history) &&
+        Array.isArray(v.shieldApps) &&
+        (v.reading === undefined || (!!v.reading && typeof v.reading === 'object' &&
+          (v.reading.books === undefined || Array.isArray(v.reading.books)) &&
+          (v.reading.sessions === undefined || Array.isArray(v.reading.sessions))));
+    }
     function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { habits: [], detox: [], history: {}, shieldApps: JSON.parse(JSON.stringify(DEFAULT_APPS)), reading: defaultReadingState() };
         const parsed = JSON.parse(raw);
+        if (!isValidStateShape(parsed)) throw new Error('forme invalide');
         if (Array.isArray(parsed.detox)) {
           parsed.detox.forEach(d => {
             if (d.id === 'det_porn' || d.name === 'No Porn / Abstinence') {
@@ -1510,26 +1549,57 @@
             }
           });
         }
+        if (!parsed.schemaVersion) parsed.schemaVersion = SCHEMA_VERSION;
         return parsed;
       } catch (e) {
-        return { habits: [], detox: [], history: {}, shieldApps: JSON.parse(JSON.stringify(DEFAULT_APPS)), reading: defaultReadingState() };
+        // État corrompu : on le met en quarantaine (récupérable) au lieu
+        // de l'écraser silencieusement par les valeurs par défaut.
+        try {
+          localStorage.setItem(QUARANTINE_KEY, JSON.stringify({
+            quarantinedAt: new Date().toISOString(), raw
+          }));
+        } catch (e2) { /* stockage plein : on démarre quand même */ }
+        stateWasQuarantined = true;
+        return defaultState();
       }
     }
     let state = loadState();
     let monthOffset = 0;
+    let currentTab = 'today';
+    let lastUsageSyncAt = 0;
     let activeApp = null;
     let breathTimer = null;
     let sessionTimer = null;
     let sessionRemainingSec = 0;
 
     function saveState() {
+      state.schemaVersion = SCHEMA_VERSION;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
         console.error('Sauvegarde impossible', e);
-        toast('Stockage local plein : retire une couverture ou une session');
+        toast('Stockage local plein : exporte une sauvegarde puis allège l’historique');
       }
       pushShieldConfig();
+      pushWidgetSummary();
+    }
+    // Résumé widget écran d'accueil (phase 5) : lecture du jour, série,
+    // habitudes du jour. Le natif stocke et rafraîchit le widget.
+    function pushWidgetSummary() {
+      if (!NATIVE || !window.AndroidBridge.setWidgetSummary) return;
+      try {
+        const todayKey = getDateKey();
+        const sessions = (state.reading && state.reading.sessions) || [];
+        const todayMin = sessions.filter(x => x.dateKey === todayKey)
+          .reduce((sum, x) => sum + (x.minutes || 0), 0);
+        const streak = typeof readingStreak === 'function' ? readingStreak(sessions, todayKey) : 0;
+        const rec = state.history[todayKey];
+        const done = rec && rec.completedHabits ? rec.completedHabits.length : 0;
+        nb('setWidgetSummary', JSON.stringify({
+          dateKey: todayKey, todayMin, goalMin: (state.reading && state.reading.goalMin) || 15,
+          streak, habitsDone: done, habitsTotal: state.habits.length
+        }));
+      } catch (e) { /* widget best-effort */ }
     }
 
     function pushShieldConfig() {
@@ -1545,12 +1615,21 @@
       if (!state.history[key]) state.history[key] = { completedHabits: [], relapses: 0, screenTimeHours: 0, sleepHours: 0 };
       return state.history[key];
     }
+    const clockFormatter = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
     function updateClock() {
       const now = new Date();
-      document.getElementById('live-system-date').textContent = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(now);
+      document.getElementById('live-system-date').textContent = clockFormatter.format(now);
       updateAbstinenceTimers();
       checkAutoNotifications(now);
       updateSleepLiveStatus();
+      if (typeof renderShieldPause === 'function') renderShieldPause();
+    }
+    // L'affichage est à la minute : un tick par minute, aligné, suffit
+    // (avant : 1 tick/seconde + formateur recréé à chaque fois).
+    function startClock() {
+      updateClock();
+      const msToNextMinute = 60000 - (Date.now() % 60000) + 50;
+      setTimeout(() => { updateClock(); setInterval(updateClock, 60000); }, msToNextMinute);
     }
 
     // --- 3. GESTION DES THÈMES & LUMINOSITÉ ---
@@ -1892,14 +1971,14 @@
         const done = rec.completedHabits.includes(habit.id);
         const streak = calcStreak(habit.id);
         hBox.innerHTML += `
-          <div onclick="toggleHabit('${habit.id}')" class="cs-card rounded-2xl p-3.5 flex items-center justify-between cursor-pointer transition ${done ? 'cs-bg-success' : ''}">
+          <div data-action="toggleHabit" data-id="${habit.id}" class="cs-card rounded-2xl p-3.5 flex items-center justify-between cursor-pointer transition ${done ? 'cs-bg-success' : ''}">
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 rounded-xl flex items-center justify-center border" style="background:${done ? 'var(--cs-success)' : 'var(--cs-accent-bg)'};color:${done ? '#ffffff' : 'var(--cs-accent-light)'};border-color:${done ? 'var(--cs-success)' : 'var(--cs-accent-border)'}">
                 <i data-lucide="${done ? 'check' : (habit.icon || 'star')}" class="w-5 h-5"></i>
               </div>
               <div>
-                <h3 class="text-sm font-bold ${done ? 'line-through opacity-80' : ''}" style="color:${done ? 'var(--cs-success-text)' : 'var(--cs-text)'}">${habit.name}</h3>
-                <p class="text-[11px] cs-text-dim">${habit.target}</p>
+                <h3 class="text-sm font-bold ${done ? 'line-through opacity-80' : ''}" style="color:${done ? 'var(--cs-success-text)' : 'var(--cs-text)'}">${esc(habit.name)}</h3>
+                <p class="text-[11px] cs-text-dim">${esc(habit.target)}</p>
               </div>
             </div>
             <span class="font-mono-num text-xs font-bold px-2 py-1 rounded-lg cs-badge">🔥 ${streak} j</span>
@@ -1917,9 +1996,9 @@
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
                   <div class="w-9 h-9 rounded-xl flex items-center justify-center cs-text-accent" style="background:var(--cs-accent-bg);border:1px solid var(--cs-accent-border)"><i data-lucide="${item.icon}" class="w-4 h-4"></i></div>
-                  <div><h3 class="text-sm font-bold" style="color:var(--cs-text)">${item.name}</h3><p class="text-[10px] cs-text-dim">Compteur temps réel</p></div>
+                  <div><h3 class="text-sm font-bold" style="color:var(--cs-text)">${esc(item.name)}</h3><p class="text-[10px] cs-text-dim">Compteur temps réel</p></div>
                 </div>
-                <button onclick="resetAbstinence('${item.id}')" class="px-2.5 py-1.5 rounded-xl cs-bg-danger text-[11px] font-semibold" style="color:var(--cs-danger-text)">Rechute (0)</button>
+                <button data-action="resetAbstinence" data-id="${item.id}" class="px-2.5 py-1.5 rounded-xl cs-bg-danger text-[11px] font-semibold" style="color:var(--cs-danger-text)">Rechute (0)</button>
               </div>
               <div class="grid grid-cols-3 gap-2 text-center">
                 <div class="rounded-xl p-2" style="background:var(--cs-input-bg);border:1px solid var(--cs-input-border)"><span id="d-${item.id}" class="font-mono-num text-lg font-extrabold" style="color:var(--cs-text)">0</span><p class="text-[10px] cs-text-dim uppercase">Jours</p></div>
@@ -1934,12 +2013,12 @@
             <div class="cs-card rounded-2xl p-4 flex items-center justify-between">
               <div class="flex items-center gap-2.5">
                 <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:${isOver ? 'var(--cs-danger-bg)' : 'var(--cs-accent-bg)'};color:${isOver ? 'var(--cs-danger-text)' : 'var(--cs-accent-light)'};border:1px solid ${isOver ? 'var(--cs-danger-border)' : 'var(--cs-accent-border)'}"><i data-lucide="smartphone" class="w-4 h-4"></i></div>
-                <div><h3 class="text-sm font-bold" style="color:var(--cs-text)">${item.name}</h3><p class="text-[11px] font-semibold" style="color:${isOver ? 'var(--cs-danger-text)' : 'var(--cs-success-text)'}">${rec.screenTimeHours.toFixed(1)}h / Max ${item.limitHours}h</p></div>
+                <div><h3 class="text-sm font-bold" style="color:var(--cs-text)">${esc(item.name)}</h3><p class="text-[11px] font-semibold" style="color:${isOver ? 'var(--cs-danger-text)' : 'var(--cs-success-text)'}">${rec.screenTimeHours.toFixed(1)}h / Max ${item.limitHours}h</p></div>
               </div>
               <div class="flex items-center gap-1">
-                <button onclick="adjustLimit('${item.id}', -0.5)" class="w-7 h-7 rounded-lg font-bold cs-btn-subtle text-sm">-</button>
+                <button data-action="adjustLimit" data-id="${item.id}" data-delta="-0.5" class="w-7 h-7 rounded-lg font-bold cs-btn-subtle text-sm">-</button>
                 <span class="text-xs font-mono-num px-1 cs-text-accent">${item.limitHours}h</span>
-                <button onclick="adjustLimit('${item.id}', 0.5)" class="w-7 h-7 rounded-lg font-bold cs-btn-subtle text-sm">+</button>
+                <button data-action="adjustLimit" data-id="${item.id}" data-delta="0.5" class="w-7 h-7 rounded-lg font-bold cs-btn-subtle text-sm">+</button>
               </div>
             </div>
           `;
@@ -2201,8 +2280,8 @@
                 <div class="min-w-0"><h3 class="text-sm font-bold truncate" style="color:var(--cs-text)">${esc(app.name)}</h3><p class="text-[10px] ${disabled ? 'cs-text-warn' : 'cs-text-dim'}">${sub}</p></div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="removeShieldApp('${app.id}')" title="Retirer" class="p-2 rounded-xl cs-btn-subtle active:scale-95"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                <button onclick="launchShieldApp('${app.id}')" ${disabled ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl cs-btn-primary text-xs font-bold active:scale-95 ${disabled ? 'opacity-40' : ''}">Lancer</button>
+                <button aria-label="Retirer ${esc(app.name)} du bouclier" data-action="removeShieldApp" data-id="${app.id}" title="Retirer" class="p-2 rounded-xl cs-btn-subtle active:scale-95"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                <button data-action="launchShieldApp" data-id="${app.id}" ${disabled ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl cs-btn-primary text-xs font-bold active:scale-95 ${disabled ? 'opacity-40' : ''}">Lancer</button>
               </div>
             </div>
             <div class="grid grid-cols-2 gap-2 pt-1 text-xs" style="border-top:1px solid var(--cs-card-border)">
@@ -2242,11 +2321,11 @@
     function openAppPicker() {
       loadInstalledApps();
       document.getElementById('apps-search').value = '';
-      document.getElementById('apps-modal').classList.remove('hidden');
+      showModal('apps-modal');
       renderAppPicker();
     }
     function closeAppPicker() {
-      document.getElementById('apps-modal').classList.add('hidden');
+      hideModal('apps-modal');
       renderShieldApps();
     }
     function renderAppPicker() {
@@ -2257,7 +2336,7 @@
       list.forEach(a => {
         const on = state.shieldApps.some(s => s.pkg === a.pkg);
         box.innerHTML += `
-          <div onclick="togglePickerApp('${a.pkg}')" class="p-2.5 rounded-xl flex items-center justify-between cursor-pointer" style="background:${on ? 'var(--cs-accent-bg)' : 'var(--cs-input-bg)'};border:1px solid ${on ? 'var(--cs-accent-border)' : 'var(--cs-input-border)'}">
+          <div data-action="togglePickerApp" data-id="${a.pkg}" class="p-2.5 rounded-xl flex items-center justify-between cursor-pointer" style="background:${on ? 'var(--cs-accent-bg)' : 'var(--cs-input-bg)'};border:1px solid ${on ? 'var(--cs-accent-border)' : 'var(--cs-input-border)'}">
             <div class="min-w-0"><p class="text-xs font-bold truncate" style="color:var(--cs-text)">${esc(a.name)}</p><p class="text-[10px] cs-text-dim truncate">${esc(a.pkg)}</p></div>
             <span class="text-[11px] font-bold px-2 py-1 rounded-lg shrink-0 ${on ? 'cs-btn-primary' : 'cs-badge'}">${on ? 'Surveillée' : 'Ajouter'}</span>
           </div>`;
@@ -2291,7 +2370,7 @@
     }
 
     function openBreathModal(app) {
-      document.getElementById('breath-modal').classList.remove('hidden');
+      showModal('breath-modal');
       document.getElementById('breath-app-title').textContent = app.name;
       const choices = document.getElementById('breath-durations');
       const isNightLock = isSleepBlockActiveNow();
@@ -2354,7 +2433,7 @@
 
     function closeBreathModal() {
       if (breathTimer) clearInterval(breathTimer);
-      document.getElementById('breath-modal').classList.add('hidden');
+      hideModal('breath-modal');
     }
 
     function declineGate() {
@@ -2412,6 +2491,7 @@
       document.getElementById('banner-app-name').textContent = app ? app.name : s.pkg;
       banner.classList.remove('hidden');
       const tick = () => {
+        if (document.hidden) return;
         const rem = Math.max(0, Math.round((s.endsAt - Date.now()) / 1000));
         document.getElementById('banner-countdown').textContent = fmtMMSS(rem);
         if (rem <= 0) { clearInterval(sessionTimer); sessionTimer = null; banner.classList.add('hidden'); }
@@ -2437,8 +2517,8 @@
         const app = state.shieldApps.find(a => a.pkg === it.gate);
         if (app) {
           closeMorningModal();
-          document.getElementById('presets-modal').classList.add('hidden');
-          document.getElementById('apps-modal').classList.add('hidden');
+          hideModal('presets-modal');
+          hideModal('apps-modal');
           activeApp = app; gateMode = true;
           openBreathModal(app);
         }
@@ -2449,10 +2529,27 @@
     window.__onNativeResume = function () {
       refreshPermissions();
       syncAndroidUsageStats();
+      updateClock();
       refreshSession();
       window.__nativeIntent();
     };
 
+    const DELEGATED_ACTIONS = {
+      abandonBook, deleteBook, deleteReadingSession, finishBook, launchShieldApp,
+      openBookModal, reactivateBook, removeShieldApp, resetAbstinence, startReadingSession,
+      toggleBookPaused, toggleHabit, togglePickerApp, togglePresetDetox, togglePresetHabit
+    };
+    document.addEventListener('click', e => {
+      const el = e.target.closest('[data-action]');
+      if (!el) return;
+      const action = el.dataset.action;
+      if (action === 'adjustLimit') { adjustLimit(el.dataset.id, parseFloat(el.dataset.delta)); return; }
+      const fn = DELEGATED_ACTIONS[action];
+      if (fn) fn(el.dataset.id);
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && window.__onBack) window.__onBack();
+    });
     window.__onBack = function () {
       if (!document.getElementById('day-bubble').classList.contains('hidden')) { hideDayBubble(); return true; }
       if (!document.getElementById('breath-modal').classList.contains('hidden')) { declineGate(); return true; }
@@ -2463,6 +2560,57 @@
       if (document.getElementById('tab-today').classList.contains('hidden')) { switchTab('today'); return true; }
       return false;
     };
+
+    // --- Pause planifiée du bouclier (phase 5) ---
+    // Fonction pure testée : échéance selon l'option choisie.
+    function shieldPauseUntil(option, nowMs) {
+      const now = new Date(nowMs);
+      if (option === '1h') return nowMs + 3600000;
+      if (option === 'tomorrow') {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 7, 0, 0);
+        return d.getTime();
+      }
+      const hours = parseFloat(option);
+      if (hours > 0 && hours <= 72) return nowMs + hours * 3600000;
+      return 0;
+    }
+    function setShieldPauseOption(option) {
+      const until = shieldPauseUntil(option, Date.now());
+      if (!until) { toast('Durée invalide'); return; }
+      if (NATIVE && window.AndroidBridge.setShieldPause) nb('setShieldPause', until);
+      else { localStorage.setItem('cosmos_shield_pause_until', String(until)); }
+      toast('Bouclier en pause jusqu’à ' + new Date(until).toLocaleString('fr-FR',
+        { weekday: 'short', hour: '2-digit', minute: '2-digit' }));
+      renderShieldPause();
+    }
+    function setShieldPauseCustom() {
+      const answer = prompt('Pause du bouclier pendant combien d’heures ? (max 72)', '2');
+      if (answer === null) return;
+      setShieldPauseOption(answer.replace(',', '.'));
+    }
+    function cancelShieldPause() {
+      if (NATIVE && window.AndroidBridge.setShieldPause) nb('setShieldPause', 0);
+      localStorage.removeItem('cosmos_shield_pause_until');
+      toast('Pause annulée, bouclier actif');
+      renderShieldPause();
+    }
+    function currentShieldPauseUntil() {
+      let until = 0;
+      if (NATIVE && window.AndroidBridge.getShieldPause) until = Number(nb('getShieldPause')) || 0;
+      else until = Number(localStorage.getItem('cosmos_shield_pause_until')) || 0;
+      return until > Date.now() ? until : 0;
+    }
+    function renderShieldPause() {
+      const status = document.getElementById('shield-pause-status');
+      if (!status) return;
+      const until = currentShieldPauseUntil();
+      status.textContent = until
+        ? 'En pause jusqu’à ' + new Date(until).toLocaleString('fr-FR',
+            { weekday: 'long', hour: '2-digit', minute: '2-digit' }) +
+          ' (le blocus sommeil reste actif).'
+        : 'Bouclier actif.';
+      document.getElementById('shield-pause-cancel').classList.toggle('hidden', !until);
+    }
 
     // --- 10. PERMISSIONS ---
     let perms = { usage: false, overlay: false, notif: false, battery: false, restricted: false };
@@ -2543,7 +2691,15 @@
     }
 
     // Temps d'écran RÉEL
-    function syncAndroidUsageStats() {
+    function syncAndroidUsageStats(force) {
+      // Phase 1 : le re-scan des événements Android depuis minuit ne se
+      // fait que lorsque l'onglet Bouclier est visible (ou sur demande
+      // explicite via le bouton Sync), au plus toutes les 60 s.
+      if (!force) {
+        if (currentTab !== 'shield' || document.hidden) return;
+        if (Date.now() - lastUsageSyncAt < 60000) return;
+      }
+      lastUsageSyncAt = Date.now();
       const status = document.getElementById('screentime-status');
       if (!NATIVE) {
         status.textContent = "Mode navigateur : temps d'écran simulé. Installe l'app Android pour la mesure réelle.";
@@ -2590,7 +2746,7 @@
 
     // --- 11. MODALES PRESETS & BILAN MATIN ---
     function openPresetsModal() {
-      document.getElementById('presets-modal').classList.remove('hidden');
+      showModal('presets-modal');
       const hBox = document.getElementById('modal-habits-list');
       const dBox = document.getElementById('modal-detox-list');
       hBox.innerHTML = ''; dBox.innerHTML = '';
@@ -2598,7 +2754,7 @@
       PRESET_HABITS.forEach(p => {
         const active = state.habits.some(h => h.id === p.id);
         hBox.innerHTML += `
-          <div onclick="togglePresetHabit('${p.id}')" class="p-3 rounded-2xl flex items-center justify-between cursor-pointer" style="background:${active ? 'var(--cs-success-bg)' : 'var(--cs-input-bg)'};border:1px solid ${active ? 'var(--cs-success-border)' : 'var(--cs-input-border)'}">
+          <div data-action="togglePresetHabit" data-id="${p.id}" class="p-3 rounded-2xl flex items-center justify-between cursor-pointer" style="background:${active ? 'var(--cs-success-bg)' : 'var(--cs-input-bg)'};border:1px solid ${active ? 'var(--cs-success-border)' : 'var(--cs-input-border)'}">
             <div><p class="text-xs font-bold" style="color:var(--cs-text)">${p.name}</p><p class="text-[10px] cs-text-dim">${p.target}</p></div>
             <span class="text-xs font-bold px-2 py-1 rounded-lg" style="background:${active ? 'var(--cs-success)' : 'var(--cs-badge-bg)'};color:${active ? '#ffffff' : 'var(--cs-accent-light)'}">${active ? 'Activé' : 'Activer'}</span>
           </div>
@@ -2608,7 +2764,7 @@
       PRESET_DETOX.forEach(p => {
         const active = state.detox.some(d => d.id === p.id);
         dBox.innerHTML += `
-          <div onclick="togglePresetDetox('${p.id}')" class="p-3 rounded-2xl flex items-center justify-between cursor-pointer" style="background:${active ? 'var(--cs-danger-bg)' : 'var(--cs-input-bg)'};border:1px solid ${active ? 'var(--cs-danger-border)' : 'var(--cs-input-border)'}">
+          <div data-action="togglePresetDetox" data-id="${p.id}" class="p-3 rounded-2xl flex items-center justify-between cursor-pointer" style="background:${active ? 'var(--cs-danger-bg)' : 'var(--cs-input-bg)'};border:1px solid ${active ? 'var(--cs-danger-border)' : 'var(--cs-input-border)'}">
             <div><p class="text-xs font-bold" style="color:var(--cs-text)">${p.name}</p><p class="text-[10px] cs-text-dim">${p.type === 'abstinence' ? 'Compteur 0j' : 'Limite ' + p.limitHours + 'h'}</p></div>
             <span class="text-xs font-bold px-2 py-1 rounded-lg" style="background:${active ? 'var(--cs-danger)' : 'var(--cs-badge-bg)'};color:${active ? '#ffffff' : 'var(--cs-accent-light)'}">${active ? 'Activé' : 'Activer'}</span>
           </div>
@@ -2617,7 +2773,7 @@
     }
 
     function closePresetsModal() {
-      document.getElementById('presets-modal').classList.add('hidden');
+      hideModal('presets-modal');
       renderToday(); renderGrids();
     }
 
@@ -2660,7 +2816,7 @@
     }
 
     function openMorningModal() {
-      document.getElementById('morning-modal').classList.remove('hidden');
+      showModal('morning-modal');
       const box = document.getElementById('morning-habits-checklist');
       box.innerHTML = '';
       const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
@@ -2674,14 +2830,14 @@
         }
         box.innerHTML += `
           <label class="flex items-center justify-between p-2 rounded-xl cursor-pointer" style="background:var(--cs-input-bg);border:1px solid var(--cs-input-border)">
-            <span class="text-xs" style="color:var(--cs-text)">${h.name}</span>
+            <span class="text-xs" style="color:var(--cs-text)">${esc(h.name)}</span>
             <input type="checkbox" data-id="${h.id}" ${checked ? 'checked' : ''} class="morning-check w-4 h-4" />
           </label>
         `;
       });
     }
 
-    function closeMorningModal() { document.getElementById('morning-modal').classList.add('hidden'); }
+    function closeMorningModal() { hideModal('morning-modal'); }
 
     function submitMorningReview() {
       const sleep = parseFloat(document.getElementById('morning-sleep-range').value);
@@ -2710,34 +2866,144 @@
       toast('Bilan enregistré');
     }
 
-    function exportData() {
-      const data = { app: 'CosmosShield', version: 1, exportedAt: new Date().toISOString(), storage: {} };
+    // --- Sauvegarde : export/import validés (phase 2) ---
+    function buildExportPayload() {
+      const data = {
+        app: 'CosmosShield', version: 2, schemaVersion: SCHEMA_VERSION,
+        exportedAt: new Date().toISOString(), storage: {}, covers: {}
+      };
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
-        if (key) data.storage[key] = localStorage.getItem(key);
+        if (key && key !== QUARANTINE_KEY && key !== PRE_IMPORT_BACKUP_KEY) {
+          data.storage[key] = localStorage.getItem(key);
+        }
       }
-      const text = JSON.stringify(data);
+      // Couvertures en fichiers natifs : relues en data URL pour l'export.
+      ensureReadingState();
+      state.reading.books.forEach(book => {
+        if (book.cover && book.cover.startsWith('covers/') && NATIVE) {
+          const dataUrl = nb('readCover', book.id);
+          if (dataUrl) data.covers[book.id] = dataUrl;
+        }
+      });
+      return data;
+    }
+    function exportData() {
+      const text = JSON.stringify(buildExportPayload());
+      if (NATIVE && window.AndroidBridge.exportToFile) {
+        const name = 'cosmosshield-' + getDateKey() + '.json';
+        nb('exportToFile', name, text);
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(() => toast('Sauvegarde copiée'));
+      } else toast('Copie impossible ici');
+    }
+    function exportDataClipboard() {
+      const text = JSON.stringify(buildExportPayload());
       if (NATIVE) { nb('copyText', text); toast('Sauvegarde copiée : colle-la dans un fichier ou une note'); }
       else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Sauvegarde copiée'));
       else toast('Copie impossible ici');
     }
-    function importData() {
-      const raw = document.getElementById('import-data').value.trim();
-      if (!raw) { toast('Colle d\'abord une sauvegarde'); return; }
-      let data;
-      try { data = JSON.parse(raw); } catch (e) { toast('Sauvegarde illisible (JSON invalide)'); return; }
-      if (!data || data.app !== 'CosmosShield' || !data.storage || !data.storage[STORAGE_KEY]) {
-        toast('Ce texte n\'est pas une sauvegarde CosmosShield'); return;
+    window.__onExportDone = function (ok) {
+      toast(ok ? 'Sauvegarde exportée dans le fichier choisi' : 'Export annulé ou impossible');
+    };
+    // Validation pure d'une sauvegarde (testée par web/test-data.mjs).
+    function validateImportPayload(data, rawLength) {
+      if (!data || typeof data !== 'object') return 'Ce texte n’est pas une sauvegarde CosmosShield';
+      if (data.app !== 'CosmosShield') return 'Ce texte n’est pas une sauvegarde CosmosShield';
+      if (rawLength > 20 * 1024 * 1024) return 'Sauvegarde trop volumineuse (max 20 Mo)';
+      if (data.version !== undefined && (!Number.isInteger(data.version) || data.version < 1 || data.version > 2)) {
+        return 'Version de sauvegarde non prise en charge : ' + data.version;
       }
-      if (!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')) return;
-      Object.keys(data.storage).forEach(key => localStorage.setItem(key, data.storage[key]));
+      if (!data.storage || typeof data.storage !== 'object' || typeof data.storage[STORAGE_KEY] !== 'string') {
+        return 'Sauvegarde incomplète (état manquant)';
+      }
+      let parsedState;
+      try { parsedState = JSON.parse(data.storage[STORAGE_KEY]); }
+      catch (e) { return 'État de la sauvegarde illisible (JSON invalide)'; }
+      if (!isValidStateShape(parsedState)) return 'État de la sauvegarde de forme invalide';
+      if (data.covers !== undefined) {
+        if (!data.covers || typeof data.covers !== 'object' || Array.isArray(data.covers)) {
+          return 'Couvertures de la sauvegarde invalides';
+        }
+        for (const [id, v] of Object.entries(data.covers)) {
+          if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return 'Identifiant de couverture invalide : ' + id;
+          if (typeof v !== 'string' || !v.startsWith('data:image/') || v.length > 4 * 1024 * 1024) {
+            return 'Couverture invalide pour le livre ' + id;
+          }
+        }
+      }
+      return null;
+    }
+    function applyImport(data) {
+      // Sauvegarde automatique de l'état actuel avant remplacement.
+      try {
+        localStorage.setItem(PRE_IMPORT_BACKUP_KEY, JSON.stringify({
+          savedAt: new Date().toISOString(), payload: buildExportPayload()
+        }));
+      } catch (e) { /* on continue : l'import reste possible */ }
+      Object.keys(data.storage).forEach(key => {
+        if (/^cosmos_|^cs_/.test(key)) localStorage.setItem(key, data.storage[key]);
+      });
+      // Couvertures : réécrites en fichiers natifs, chemins restaurés.
+      if (data.covers && NATIVE && window.AndroidBridge.saveCover) {
+        try {
+          const st = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          if (st.reading && Array.isArray(st.reading.books)) {
+            st.reading.books.forEach(book => {
+              const dataUrl = data.covers[book.id];
+              if (dataUrl && nb('saveCover', book.id, dataUrl) && nb('hasCover', book.id)) {
+                book.cover = 'covers/' + book.id + '.jpg';
+                book.coverV = Date.now();
+              } else if (dataUrl && (!book.cover || book.cover.startsWith('covers/'))) {
+                book.cover = dataUrl; // repli : base64 dans l'état
+              }
+            });
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+          }
+        } catch (e) { console.error('Restauration couvertures', e); }
+      }
       toast('Sauvegarde importée, rechargement…');
       setTimeout(() => location.reload(), 600);
+    }
+    function importFromText(raw) {
+      if (!raw || !raw.trim()) { toast('Colle d’abord une sauvegarde'); return; }
+      let data;
+      try { data = JSON.parse(raw); } catch (e) { toast('Sauvegarde illisible (JSON invalide)'); return; }
+      const error = validateImportPayload(data, raw.length);
+      if (error) { toast(error); return; }
+      if (!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?\nUne copie de l’état actuel sera gardée (restaurable dans les Réglages).')) return;
+      applyImport(data);
+    }
+    function importData() {
+      importFromText(document.getElementById('import-data').value);
+    }
+    function importDataFile() {
+      if (NATIVE && window.AndroidBridge.importFromFile) nb('importFromFile');
+      else toast('Import par fichier disponible dans l’app Android');
+    }
+    window.__onImportFile = function (text) {
+      if (text === null || text === undefined) { toast('Import annulé ou fichier illisible'); return; }
+      importFromText(text);
+    };
+    function restorePreImportBackup() {
+      let backup;
+      try { backup = JSON.parse(localStorage.getItem(PRE_IMPORT_BACKUP_KEY) || 'null'); }
+      catch (e) { backup = null; }
+      if (!backup || !backup.payload) { toast('Aucune sauvegarde d’avant import'); return; }
+      const error = validateImportPayload(backup.payload, JSON.stringify(backup.payload).length);
+      if (error) { toast(error); return; }
+      if (!confirm('Restaurer l’état d’avant le dernier import (' + (backup.savedAt || '') + ') ?')) return;
+      applyImport(backup.payload);
+    }
+    function refreshBackupRestoreButton() {
+      const btn = document.getElementById('restore-backup-btn');
+      if (btn) btn.classList.toggle('hidden', !localStorage.getItem(PRE_IMPORT_BACKUP_KEY));
     }
     function factoryReset() {
       if (confirm('Tout effacer et remettre à zéro ?')) {
         localStorage.removeItem(STORAGE_KEY);
-        state = { habits: [], detox: [], history: {}, shieldApps: JSON.parse(JSON.stringify(DEFAULT_APPS)), reading: defaultReadingState() };
+        if (NATIVE && window.AndroidBridge.clearCovers) nb('clearCovers');
+        state = defaultState();
         pushShieldConfig();
         if (NATIVE) { stopActiveSession(); }
         renderToday(); renderGrids(); renderShieldApps(); renderReading();
@@ -2892,10 +3158,35 @@
         toast('Photo illisible, réessaie avec une autre image');
       }
     }
+    // Couvertures : en natif, fichiers internes servis sous covers/<id>.jpg ;
+    // en navigateur, data URL dans l'état (repli inchangé).
+    function coverSrc(book) {
+      if (!book.cover) return null;
+      return book.cover + (book.coverV ? '?v=' + book.coverV : '');
+    }
+    // Migration idempotente : base64 -> fichier natif, vérifiée avant de
+    // retirer le base64 de l'état. En cas d'échec, on garde le base64.
+    function migrateCoversToFiles() {
+      if (!NATIVE || !window.AndroidBridge.saveCover) return 0;
+      ensureReadingState();
+      let migrated = 0;
+      state.reading.books.forEach(book => {
+        if (book.cover && book.cover.startsWith('data:')) {
+          const ok = nb('saveCover', book.id, book.cover) && nb('hasCover', book.id);
+          if (ok) {
+            book.cover = 'covers/' + book.id + '.jpg';
+            book.coverV = Date.now();
+            migrated++;
+          }
+        }
+      });
+      if (migrated) saveState();
+      return migrated;
+    }
     // Visuel d'un livre : sa couverture si elle existe, sinon sa planète.
     function bookVisual(book, coverClass, orbClass) {
       if (book.cover) {
-        return `<img src="${book.cover}" alt="Couverture de ${esc(book.title)}" class="${coverClass} rounded-lg object-cover shrink-0" style="border:1px solid var(--cs-card-border)" />`;
+        return `<img src="${esc(coverSrc(book))}" alt="Couverture de ${esc(book.title)}" class="${coverClass} rounded-lg object-cover shrink-0" style="border:1px solid var(--cs-card-border)" />`;
       }
       return planetOrb(book, orbClass);
     }
@@ -2911,6 +3202,60 @@
       return Math.min(100, Math.round((book.currentPage || 0) / book.totalPages * 100));
     }
 
+    // Stats 7 jours (phase 5, fonction pure testée).
+    function weeklyReadingStats(sessions, todayKey) {
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const key = readingKeyOffset(todayKey, -i);
+        const day = sessions.filter(s => s.dateKey === key);
+        days.push({
+          key,
+          minutes: day.reduce((sum, s) => sum + (s.minutes || 0), 0),
+          pages: day.reduce((sum, s) => sum + (s.pagesRead || 0), 0)
+        });
+      }
+      return days;
+    }
+    // Estimation de fin selon le rythme récent du livre (14 jours).
+    // Retourne { daysLeft, dateKey, pagesPerDay } ou null si insuffisant.
+    function estimateFinish(book, sessions, todayKey) {
+      if (!book || !book.totalPages) return null;
+      const remaining = book.totalPages - (book.currentPage || 0);
+      if (remaining <= 0) return null;
+      const cutoff = readingKeyOffset(todayKey, -13);
+      const recent = sessions.filter(s => s.bookId === book.id && s.dateKey >= cutoff);
+      const pages = recent.reduce((sum, s) => sum + (s.pagesRead || 0), 0);
+      if (recent.length < 2 || pages <= 0) return null;
+      const firstKey = recent.reduce((min, s) => s.dateKey < min ? s.dateKey : min, todayKey);
+      const spanDays = Math.max(1, Math.round(
+        (new Date(todayKey) - new Date(firstKey)) / 86400000) + 1);
+      const pagesPerDay = pages / spanDays;
+      const daysLeft = Math.ceil(remaining / pagesPerDay);
+      return { daysLeft, dateKey: readingKeyOffset(todayKey, daysLeft), pagesPerDay };
+    }
+    function renderWeeklyStats() {
+      const el = document.getElementById('reading-week-stats');
+      if (!el) return;
+      const days = weeklyReadingStats(state.reading.sessions, getDateKey());
+      const max = Math.max(1, ...days.map(d => d.minutes));
+      const totalMin = days.reduce((sum, d) => sum + d.minutes, 0);
+      const totalPages = days.reduce((sum, d) => sum + d.pages, 0);
+      const labels = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+      el.innerHTML = `
+        <div class="flex items-end gap-1.5" style="height:72px" role="img"
+             aria-label="Lecture des 7 derniers jours : ${totalMin} minutes, ${totalPages} pages">
+          ${days.map(d => {
+            const h = Math.max(4, Math.round(d.minutes / max * 56));
+            const dow = new Date(d.key + 'T12:00:00').getDay();
+            return `<div class="flex-1 flex flex-col items-center justify-end gap-1">
+              <span class="text-[9px] font-mono-num cs-text-dim">${d.minutes || ''}</span>
+              <div class="w-full rounded-t-md" style="height:${h}px;background:${d.minutes ? 'var(--cs-accent)' : 'var(--cs-grid-empty)'}"></div>
+              <span class="text-[9px] cs-text-dim">${labels[dow]}</span>
+            </div>`;
+          }).join('')}
+        </div>
+        <p class="text-[11px] cs-text-dim">${totalMin} min • ${totalPages} pages sur 7 jours</p>`;
+    }
     function renderReading() {
       ensureReadingState();
       const totals = readingTotals();
@@ -2932,20 +3277,26 @@
         btn.style.background = active ? 'var(--cs-accent)' : '';
         btn.style.color = active ? '#ffffff' : '';
       });
-      const cardText = document.getElementById('reading-today-card-text');
-      if (cardText) {
-        cardText.textContent = totals.todayMin > 0
-          ? `${totals.todayMin} min aujourd'hui — objectif ${goal} min`
-          : `0 min aujourd'hui — ouvre un livre`;
-        document.getElementById('reading-today-card-sub').textContent =
-          `Niveau ${info.level} • ${totals.totalXp} XP • série de ${totals.streak} ${totals.streak > 1 ? 'jours' : 'jour'}`;
-      }
+      updateReadingTodayCard(totals, info);
+      renderWeeklyStats();
       renderReadingActive();
       renderReadingBooks();
       renderReadingSessions();
       if (window.lucide) lucide.createIcons();
     }
 
+    function updateReadingTodayCard(totals, info) {
+      ensureReadingState();
+      totals = totals || readingTotals();
+      info = info || readingLevelInfo(totals.totalXp);
+      const cardText = document.getElementById('reading-today-card-text');
+      if (!cardText) return;
+      cardText.textContent = totals.todayMin > 0
+        ? `${totals.todayMin} min aujourd'hui — objectif ${state.reading.goalMin} min`
+        : `0 min aujourd'hui — ouvre un livre`;
+      document.getElementById('reading-today-card-sub').textContent =
+        `Niveau ${info.level} • ${totals.totalXp} XP • série de ${totals.streak} ${totals.streak > 1 ? 'jours' : 'jour'}`;
+    }
     function renderReadingActive() {
       const active = state.reading.activeSession;
       const card = document.getElementById('reading-active-card');
@@ -2972,6 +3323,7 @@
       return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
     }
     function updateReadingElapsed() {
+      if (document.hidden) return;
       const el = document.getElementById('reading-active-elapsed');
       if (el) el.textContent = formatElapsed(readingElapsedSec());
     }
@@ -2999,18 +3351,20 @@
             <div class="min-w-0 flex-1">
               <p class="text-sm font-bold truncate" style="color:var(--cs-text)">${esc(book.title)}</p>
               <p class="text-[11px] cs-text-dim truncate">${book.author ? esc(book.author) + ' • ' : ''}page ${book.currentPage || 0}${book.totalPages ? ' / ' + book.totalPages : ''}${pct !== null ? ' • ' + pct + ' %' : ''}${paused ? ' • en pause' : ''}</p>
+              ${(() => { const est = estimateFinish(book, state.reading.sessions, getDateKey());
+                return est ? `<p class="text-[11px] cs-text-accent">Fin estimée vers le ${new Date(est.dateKey + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} (rythme récent)</p>` : ''; })()}
             </div>
             ${activeId === book.id
               ? '<span class="text-[10px] font-bold px-2 py-1 rounded-full cs-badge shrink-0">EN COURS</span>'
-              : `<button onclick="startReadingSession('${book.id}')" ${paused ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl cs-btn-primary text-xs font-bold shrink-0 active:scale-95" style="${paused ? 'opacity:0.4' : ''}">Lire</button>`}
+              : `<button data-action="startReadingSession" data-id="${book.id}" ${paused ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl cs-btn-primary text-xs font-bold shrink-0 active:scale-95" style="${paused ? 'opacity:0.4' : ''}">Lire</button>`}
           </div>
           ${pct !== null ? `<div class="w-full h-1.5 rounded-full overflow-hidden" style="background:var(--cs-grid-empty)"><div class="h-full" style="width:${pct}%;background:linear-gradient(to right, var(--cs-accent), var(--cs-accent2))"></div></div>` : ''}
           <div class="flex flex-wrap gap-1.5 text-[10px] font-semibold">
-            <button onclick="openBookModal('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i>Éditer</button>
-            <button onclick="toggleBookPaused('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="${paused ? 'play' : 'pause'}" class="w-3 h-3"></i>${paused ? 'Reprendre' : 'Pause'}</button>
-            <button onclick="finishBook('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i>Terminé</button>
-            <button onclick="abandonBook('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="archive" class="w-3 h-3"></i>Abandonner</button>
-            <button onclick="deleteBook('${book.id}')" class="px-2 py-1.5 rounded-lg cs-bg-danger ml-auto" style="color:var(--cs-danger-text)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+            <button data-action="openBookModal" data-id="${book.id}" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i>Éditer</button>
+            <button data-action="toggleBookPaused" data-id="${book.id}" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="${paused ? 'play' : 'pause'}" class="w-3 h-3"></i>${paused ? 'Reprendre' : 'Pause'}</button>
+            <button data-action="finishBook" data-id="${book.id}" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i>Terminé</button>
+            <button data-action="abandonBook" data-id="${book.id}" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="archive" class="w-3 h-3"></i>Abandonner</button>
+            <button aria-label="Supprimer le livre" data-action="deleteBook" data-id="${book.id}" class="px-2 py-1.5 rounded-lg cs-bg-danger ml-auto" style="color:var(--cs-danger-text)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
           </div>
         </div>`;
       }).join('');
@@ -3024,8 +3378,8 @@
           ${bookVisual(book, 'w-5 h-7', 'w-5 h-5')}
           <p class="text-xs flex-1 truncate" style="color:var(--cs-text)">${esc(book.title)}</p>
           <span class="text-[10px] font-bold cs-text-dim">${book.status === 'finished' ? 'TERMINÉ' : 'ABANDONNÉ'}</span>
-          <button onclick="reactivateBook('${book.id}')" class="text-[10px] font-semibold cs-text-accent">Reprendre</button>
-          <button onclick="deleteBook('${book.id}')" class="cs-text-dim"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          <button data-action="reactivateBook" data-id="${book.id}" class="text-[10px] font-semibold cs-text-accent">Reprendre</button>
+          <button aria-label="Supprimer le livre" data-action="deleteBook" data-id="${book.id}" class="cs-text-dim"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
         </div>`).join('');
     }
 
@@ -3042,7 +3396,7 @@
             <p class="text-[10px] cs-text-dim capitalize">${date} • ${s.minutes} min • ${s.pagesRead} ${s.pagesRead > 1 ? 'pages' : 'page'}</p>
           </div>
           <span class="text-xs font-extrabold cs-text-accent shrink-0">+${s.xp} XP</span>
-          <button onclick="deleteReadingSession('${s.id}')" class="cs-text-dim shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          <button aria-label="Supprimer la session" data-action="deleteReadingSession" data-id="${s.id}" class="cs-text-dim shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
         </div>`;
       }).join('') : '<p class="text-[11px] cs-text-dim">Aucune session pour le moment. La première est la plus importante.</p>';
     }
@@ -3063,10 +3417,10 @@
       document.getElementById('book-current').value = book ? (book.currentPage || 0) : 0;
       pendingCover = book ? (book.cover || null) : null;
       renderCoverPreview();
-      document.getElementById('book-modal').classList.remove('hidden');
+      showModal('book-modal');
       if (window.lucide) lucide.createIcons();
     }
-    function closeBookModal() { document.getElementById('book-modal').classList.add('hidden'); }
+    function closeBookModal() { hideModal('book-modal'); }
     function saveBook() {
       ensureReadingState();
       const title = document.getElementById('book-title').value.trim();
@@ -3075,6 +3429,20 @@
       let current = Math.max(0, parseInt(document.getElementById('book-current').value, 10) || 0);
       if (total > 0) current = Math.min(current, total);
       const editId = document.getElementById('book-edit-id').value;
+      const bookId = editId || readingUid('book_');
+      // Couverture : en natif, on écrit le fichier et l'état ne garde
+      // que le chemin ; en navigateur, la data URL reste dans l'état.
+      let coverValue = pendingCover;
+      let coverV = null;
+      if (pendingCover && pendingCover.startsWith('data:') && NATIVE && window.AndroidBridge.saveCover) {
+        if (nb('saveCover', bookId, pendingCover) && nb('hasCover', bookId)) {
+          coverValue = 'covers/' + bookId + '.jpg';
+          coverV = Date.now();
+        }
+      }
+      if (!pendingCover && NATIVE && window.AndroidBridge.deleteCover) {
+        nb('deleteCover', bookId);
+      }
       if (editId) {
         const book = state.reading.books.find(b => b.id === editId);
         if (book) {
@@ -3082,14 +3450,16 @@
           book.author = document.getElementById('book-author').value.trim();
           book.totalPages = total;
           book.currentPage = current;
-          book.cover = pendingCover;
+          book.cover = coverValue;
+          book.coverV = coverV || book.coverV || null;
           if (book.status === 'finished' && total > 0 && current < total) book.status = 'reading';
         }
       } else {
         state.reading.books.push({
-          id: readingUid('book_'),
+          id: bookId,
           title, author: document.getElementById('book-author').value.trim(),
-          totalPages: total, currentPage: current, status: 'reading', addedAt: Date.now(), cover: pendingCover
+          totalPages: total, currentPage: current, status: 'reading', addedAt: Date.now(),
+          cover: coverValue, coverV
         });
       }
       saveState(); closeBookModal(); renderReading();
@@ -3127,6 +3497,7 @@
       if (!book) return;
       if (!confirm(`Supprimer « ${book.title} » ? Ses sessions et leur XP restent comptées.`)) return;
       if (state.reading.activeSession && state.reading.activeSession.bookId === bookId) state.reading.activeSession = null;
+      if (NATIVE && window.AndroidBridge.deleteCover) nb('deleteCover', bookId);
       state.reading.books = state.reading.books.filter(b => b.id !== bookId);
       saveState(); renderReading();
     }
@@ -3170,10 +3541,10 @@
       document.getElementById('finish-end-page').value = book ? (book.currentPage || 0) : active.startPage;
       document.getElementById('finish-minutes').value = Math.max(1, Math.round(readingElapsedSec() / 60));
       updateFinishXpPreview();
-      document.getElementById('finish-reading-modal').classList.remove('hidden');
+      showModal('finish-reading-modal');
       if (window.lucide) lucide.createIcons();
     }
-    function closeFinishReadingModal() { document.getElementById('finish-reading-modal').classList.add('hidden'); }
+    function closeFinishReadingModal() { hideModal('finish-reading-modal'); }
     function updateFinishXpPreview() {
       const active = state.reading.activeSession;
       if (!active) return;
@@ -3230,10 +3601,10 @@
         shelf.map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join('');
       document.getElementById('manual-minutes').value = '';
       document.getElementById('manual-pages').value = '';
-      document.getElementById('manual-session-modal').classList.remove('hidden');
+      showModal('manual-session-modal');
       if (window.lucide) lucide.createIcons();
     }
-    function closeManualSessionModal() { document.getElementById('manual-session-modal').classList.add('hidden'); }
+    function closeManualSessionModal() { hideModal('manual-session-modal'); }
     function saveManualSession() {
       const book = state.reading.books.find(b => b.id === document.getElementById('manual-book').value);
       const minutes = Math.max(1, parseInt(document.getElementById('manual-minutes').value, 10) || 0);
@@ -3255,7 +3626,22 @@
       saveState(); renderReading();
     }
 
+    // Modales : focus initial + retour du focus à la fermeture.
+    let lastFocusedBeforeModal = null;
+    function showModal(id) {
+      lastFocusedBeforeModal = document.activeElement;
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      const focusable = el.querySelector('input, textarea, button:not([aria-label="Fermer"])') ||
+        el.querySelector('button');
+      if (focusable) setTimeout(() => focusable.focus(), 50);
+    }
+    function hideModal(id) {
+      document.getElementById(id).classList.add('hidden');
+      if (lastFocusedBeforeModal && lastFocusedBeforeModal.focus) lastFocusedBeforeModal.focus();
+    }
     function switchTab(tab) {
+      currentTab = tab;
       hideDayBubble();
       ['today', 'grids', 'reading', 'shield', 'settings'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
@@ -3265,7 +3651,7 @@
       });
       if (tab === 'grids') renderGrids();
       if (tab === 'reading') renderReading();
-      if (tab === 'shield') { if (NATIVE) loadInstalledApps(); renderShieldApps(); }
+      if (tab === 'shield') { if (NATIVE) loadInstalledApps(); renderShieldApps(); syncAndroidUsageStats(); if (typeof renderShieldPause === 'function') renderShieldPause(); }
       if (tab === 'settings') { refreshPermissions(); loadNotifSettings(); }
       lucide.createIcons();
     }
@@ -3274,14 +3660,22 @@
       initTheme();
       document.getElementById('add-app-web').classList.toggle('hidden', NATIVE);
       document.getElementById('add-app-native').classList.toggle('hidden', !NATIVE);
-      if (NATIVE) { loadInstalledApps(); pushShieldConfig(); }
-      updateClock(); setInterval(updateClock, 1000);
-      renderToday(); renderGrids(); renderShieldApps(); renderReading();
-      refreshPermissions(); syncAndroidUsageStats(); refreshSession();
+      if (NATIVE) pushShieldConfig();
+      startClock();
+      // Rendu paresseux : les autres onglets se rendent à leur ouverture
+      // (switchTab), la liste des apps et le temps d'écran aussi.
+      migrateCoversToFiles();
+      renderToday(); updateReadingTodayCard();
+      refreshBackupRestoreButton();
+      if (stateWasQuarantined) {
+        toast('Données illisibles mises en quarantaine : exporte-les depuis les Réglages si besoin');
+      }
+      refreshPermissions(); refreshSession();
       window.__nativeIntent();
-      setInterval(() => { if (NATIVE && !document.hidden) syncAndroidUsageStats(); }, 30000);
+      setInterval(() => syncAndroidUsageStats(), 60000);
       lucide.createIcons();
     });
+
   </script>
 </body>
 </html>

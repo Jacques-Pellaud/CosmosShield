@@ -235,6 +235,54 @@ class NativeBridge(private val act: MainActivity) {
     @JavascriptInterface
     fun isSleepBlockActive(): Boolean = Prefs.isSleepBlockActiveNow(ctx)
 
+    // --- Couvertures en fichiers internes (phase 2) ---
+    @JavascriptInterface
+    fun saveCover(id: String, dataUrl: String): Boolean = Covers.save(ctx, id, dataUrl)
+
+    @JavascriptInterface
+    fun hasCover(id: String): Boolean = Covers.has(ctx, id)
+
+    @JavascriptInterface
+    fun readCover(id: String): String = Covers.readDataUrl(ctx, id)
+
+    @JavascriptInterface
+    fun deleteCover(id: String): Boolean = Covers.delete(ctx, id)
+
+    @JavascriptInterface
+    fun clearCovers() { Covers.clear(ctx) }
+
+    @JavascriptInterface
+    fun listCovers(): String = JSONArray(Covers.listIds(ctx)).toString()
+
+    // --- Export / import par fichier (sélecteur système) ---
+    @JavascriptInterface
+    fun exportToFile(name: String, text: String): Boolean {
+        act.runOnUiThread { act.exportToFile(name, text) }
+        return true
+    }
+
+    @JavascriptInterface
+    fun importFromFile(): Boolean {
+        act.runOnUiThread { act.importFromFile() }
+        return true
+    }
+
+    // --- Widget + pause bouclier (phase 5) ---
+    @JavascriptInterface
+    fun setWidgetSummary(json: String) {
+        Prefs.setWidgetSummary(ctx, json)
+        CosmosWidget.refreshAll(ctx)
+    }
+
+    @JavascriptInterface
+    fun setShieldPause(until: Double) {
+        Prefs.setShieldPauseUntil(ctx, until.toLong())
+        if (until <= 0) ShieldService.sync(ctx)
+    }
+
+    @JavascriptInterface
+    fun getShieldPause(): Double = Prefs.shieldPauseUntil(ctx).toDouble()
+
     @JavascriptInterface
     fun openShieldNotificationSettings() {
         val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {

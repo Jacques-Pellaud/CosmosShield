@@ -68,7 +68,7 @@ object Reminders {
         } else {
             Prefs.parseTime(Prefs.morningTime(c), 8, 0)
         }
-        val timeFmt = String.format("%02dh%02d", h, m)
+        val timeFmt = String.format(java.util.Locale.FRANCE, "%02dh%02d", h, m)
         val title = if (type == NIGHT) "🌙 $timeFmt — Couvre-feu digital" else "☀️ $timeFmt — Bilan du matin"
         val text = if (type == NIGHT) "Pose ton téléphone, passe en mode nuit et prends ton livre avant de dormir."
                    else "Note ton sommeil et valide ta journée d'hier."
@@ -94,6 +94,8 @@ class ReminderReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        if (i.action != Intent.ACTION_BOOT_COMPLETED &&
+            i.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         Reminders.scheduleAll(c)
         ShieldService.sync(c)
     }

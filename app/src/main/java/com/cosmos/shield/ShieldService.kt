@@ -104,6 +104,11 @@ class ShieldService : Service() {
 
         val isSleepBlock = Prefs.isSleepBlockActiveNow(this)
         val isSleepGray = isSleepBlock && Prefs.sleepGrayscale(this)
+        // Pause planifiée (phase 5) : ni gate ni overlay, sauf blocus sommeil.
+        if (Prefs.shieldPaused(this) && !isSleepBlock) {
+            GrayscaleOverlay.hide(this)
+            return
+        }
 
         if (app == null) {
             if (isSleepGray) {

@@ -28,6 +28,7 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
@@ -64,6 +65,29 @@
         </service>
 
         <receiver android:name=".ReminderReceiver" android:exported="false" />
+
+        <!-- Widget écran d'accueil (phase 5) -->
+        <receiver android:name=".CosmosWidget" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cosmos_info" />
+        </receiver>
+
+        <!-- Tuile Quick Settings bouclier (phase 5) -->
+        <service
+            android:name=".ShieldTileService"
+            android:exported="true"
+            android:label="Bouclier"
+            android:icon="@drawable/ic_stat_cosmos"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+        </service>
 
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>

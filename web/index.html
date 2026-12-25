@@ -2,7 +2,7 @@
 <html lang="fr" data-theme="warrior" data-mode="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" id="meta-theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -19,6 +19,8 @@
     .font-mono-num { font-family: 'JetBrains Mono', monospace; }
     input, textarea, select, .select-text { -webkit-user-select: text; user-select: text; }
     button:disabled { pointer-events: none; }
+    button { min-height: 36px; }
+    :focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
     main-tab { display: block; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -610,7 +612,7 @@
                 <span id="screentime-target-label" class="text-xs cs-text-sub">/ Max 2.0h</span>
               </div>
             </div>
-            <button onclick="syncAndroidUsageStats()" class="px-3 py-1.5 rounded-xl cs-btn-subtle text-xs font-semibold flex items-center gap-1.5 active:scale-95">
+            <button onclick="syncAndroidUsageStats(true)" class="px-3 py-1.5 rounded-xl cs-btn-subtle text-xs font-semibold flex items-center gap-1.5 active:scale-95">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sync
             </button>
           </div>
@@ -676,12 +678,12 @@
       <!-- ================= TAB 2 : GRILLES MOIS ================= -->
       <main-tab id="tab-grids" class="hidden space-y-5">
         <div class="cs-card rounded-2xl p-3.5 flex items-center justify-between">
-          <button onclick="changeMonth(-1)" class="p-2 rounded-xl cs-btn-subtle"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+          <button aria-label="Mois précédent" onclick="changeMonth(-1)" class="p-2 rounded-xl cs-btn-subtle"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
           <div class="text-center">
             <h3 id="grid-month-title" class="text-sm font-bold capitalize" style="color:var(--cs-text)">Octobre 2026</h3>
             <p class="text-[10px] cs-text-dim">Clique sur un jour pour voir son bilan</p>
           </div>
-          <button onclick="changeMonth(1)" class="p-2 rounded-xl cs-btn-subtle"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+          <button aria-label="Mois suivant" onclick="changeMonth(1)" class="p-2 rounded-xl cs-btn-subtle"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
         </div>
 
         <!-- GRID MAP VERT (HABITUDES) -->
@@ -785,6 +787,12 @@
           <p id="reading-goal-label" class="text-[11px] cs-text-dim">Objectif : 15 minutes. Ouvrir le livre, c'est déjà réussir.</p>
         </div>
 
+        <!-- Statistiques hebdomadaires (phase 5) -->
+        <div class="cs-card rounded-2xl p-4 space-y-2.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider cs-text-sub">Cette semaine</h3>
+          <div id="reading-week-stats"></div>
+        </div>
+
         <!-- Étagère : livres en cours (plusieurs en parallèle) -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
@@ -861,6 +869,17 @@
         <div id="shield-warning" class="hidden cs-card rounded-2xl p-3 flex items-center justify-between gap-3" style="border-color:var(--cs-warn)">
           <p class="text-[11px] cs-text-warn leading-snug">⚠️ Active l'accès aux données d'utilisation et l'affichage par-dessus les autres apps pour que le bouclier fonctionne.</p>
           <button onclick="switchTab('settings')" class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0" style="background:var(--cs-warn);color:#000">Réglages</button>
+        </div>
+        <!-- Pause planifiée du bouclier (phase 5) -->
+        <div class="cs-card rounded-2xl p-4 space-y-2.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider cs-text-sub">Pause du bouclier</h3>
+          <p id="shield-pause-status" class="text-[11px] cs-text-dim">Bouclier actif.</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="setShieldPauseOption('1h')" class="px-2.5 py-1.5 rounded-lg cs-btn-subtle text-[11px] font-bold">1 heure</button>
+            <button onclick="setShieldPauseOption('tomorrow')" class="px-2.5 py-1.5 rounded-lg cs-btn-subtle text-[11px] font-bold">Jusqu’à demain 7 h</button>
+            <button onclick="setShieldPauseCustom()" class="px-2.5 py-1.5 rounded-lg cs-btn-subtle text-[11px] font-bold">Durée au choix…</button>
+            <button id="shield-pause-cancel" onclick="cancelShieldPause()" class="hidden px-2.5 py-1.5 rounded-lg cs-bg-danger text-[11px] font-bold" style="color:var(--cs-danger-text)">Annuler la pause</button>
+          </div>
         </div>
         <div id="shield-apps-list" class="space-y-2.5"></div>
         <div id="add-app-web" class="cs-card rounded-2xl p-3.5 flex gap-2">
@@ -1127,9 +1146,12 @@
         <div class="cs-card rounded-2xl p-4 space-y-3">
           <h3 class="text-sm font-bold flex items-center gap-2" style="color:var(--cs-text)"><i data-lucide="database-backup" class="w-4 h-4 cs-text-accent"></i> Sauvegarde de mes données</h3>
           <p class="text-xs cs-text-sub leading-relaxed">Tout vit sur ton téléphone. Exporte avant de désinstaller l'app (par exemple pour une mise à jour qui l'exige), puis réimporte après réinstallation : habitudes, historique, livres et couvertures reviennent.</p>
-          <button onclick="exportData()" class="w-full py-2.5 rounded-xl cs-btn-primary text-xs font-bold">Exporter mes données (copier)</button>
-          <textarea id="import-data" rows="3" placeholder="Colle ici une sauvegarde exportée…" class="w-full cs-input rounded-xl px-3 py-2.5 text-xs"></textarea>
+          <button onclick="exportData()" class="w-full py-2.5 rounded-xl cs-btn-primary text-xs font-bold">Exporter vers un fichier</button>
+          <button onclick="exportDataClipboard()" class="w-full py-2.5 rounded-xl cs-btn-subtle text-xs font-bold">Exporter (copier dans le presse-papiers)</button>
+          <button onclick="importDataFile()" class="w-full py-2.5 rounded-xl cs-btn-subtle text-xs font-bold">Importer depuis un fichier</button>
+          <textarea id="import-data" rows="3" placeholder="…ou colle ici une sauvegarde exportée" class="w-full cs-input rounded-xl px-3 py-2.5 text-xs"></textarea>
           <button onclick="importData()" class="w-full py-2.5 rounded-xl cs-btn-subtle text-xs font-bold">Importer la sauvegarde collée</button>
+          <button id="restore-backup-btn" onclick="restorePreImportBackup()" class="hidden w-full py-2.5 rounded-xl cs-btn-subtle text-xs font-bold">Restaurer l’état d’avant le dernier import</button>
         </div>
 
         <!-- RÉINITIALISATION -->
@@ -1171,7 +1193,7 @@
           <i data-lucide="calendar" class="w-3.5 h-3.5 cs-text-accent"></i>
           <span id="day-bubble-title" class="text-xs font-bold capitalize" style="color:var(--cs-text)">15 Oct. 2026</span>
         </div>
-        <button onclick="hideDayBubble()" class="p-1 rounded-lg cs-text-dim hover:opacity-80"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+        <button aria-label="Fermer le détail du jour" onclick="hideDayBubble()" class="p-1 rounded-lg cs-text-dim hover:opacity-80"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
       </div>
       <div id="day-bubble-content" class="space-y-1.5 text-xs"></div>
       <div id="day-bubble-arrow"></div>
@@ -1179,14 +1201,14 @@
   </div>
 
   <!-- MODALE LIVRE (AJOUT / ÉDITION) -->
-  <div id="book-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div id="book-modal" role="dialog" aria-modal="true" aria-label="Livre" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full max-w-md cs-modal-card rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar">
       <div class="flex items-center justify-between">
         <div>
           <h2 id="book-modal-title" class="text-base font-extrabold" style="color:var(--cs-text)">Ajouter un livre</h2>
           <p class="text-[11px] cs-text-dim">Une nouvelle planète dans ton système.</p>
         </div>
-        <button onclick="closeBookModal()" class="p-1.5 rounded-xl cs-btn-subtle"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closeBookModal()" class="p-1.5 rounded-xl cs-btn-subtle"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <input type="hidden" id="book-edit-id" value="" />
       <div class="flex items-center gap-4">
@@ -1227,14 +1249,14 @@
   </div>
 
   <!-- MODALE FIN DE SESSION -->
-  <div id="finish-reading-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
+  <div id="finish-reading-modal" role="dialog" aria-modal="true" aria-label="Fin de session" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
     <div class="w-full max-w-sm cs-modal-card rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <i data-lucide="book-check" class="w-5 h-5 cs-text-accent"></i>
           <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Fin de session</h2>
         </div>
-        <button onclick="closeFinishReadingModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closeFinishReadingModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <p id="finish-reading-book" class="text-xs cs-text-sub">Livre</p>
       <div class="grid grid-cols-2 gap-2.5">
@@ -1253,14 +1275,14 @@
   </div>
 
   <!-- MODALE SESSION MANUELLE -->
-  <div id="manual-session-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
+  <div id="manual-session-modal" role="dialog" aria-modal="true" aria-label="Session manuelle" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
     <div class="w-full max-w-sm cs-modal-card rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <i data-lucide="history" class="w-5 h-5 cs-text-accent"></i>
           <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Session oubliée</h2>
         </div>
-        <button onclick="closeManualSessionModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closeManualSessionModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <p class="text-xs cs-text-sub">Tu as lu sans lancer le minuteur ? Enregistre-la ici, elle compte pour aujourd'hui.</p>
       <div class="space-y-2.5">
@@ -1281,14 +1303,14 @@
   </div>
 
   <!-- MODALE PRESETS & CUSTOM -->
-  <div id="presets-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div id="presets-modal" role="dialog" aria-modal="true" aria-label="Presets d’habitudes" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full max-w-md cs-modal-card rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar">
       <div class="flex items-center justify-between">
         <div>
           <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Activer des Presets ou Custom</h2>
           <p class="text-[11px] cs-text-dim">Tout commence à zéro. Choisis tes objectifs :</p>
         </div>
-        <button onclick="closePresetsModal()" class="p-1.5 rounded-xl cs-btn-subtle"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closePresetsModal()" class="p-1.5 rounded-xl cs-btn-subtle"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
       <div class="space-y-2">
@@ -1317,7 +1339,7 @@
   </div>
 
   <!-- MODALE BREATH GATE -->
-  <div id="breath-modal" class="fixed inset-0 z-50 hidden flex flex-col items-center justify-between p-6 text-center" style="background:var(--cs-bg)">
+  <div id="breath-modal" role="dialog" aria-modal="true" aria-label="Pause respiration" class="fixed inset-0 z-50 hidden flex flex-col items-center justify-between p-6 text-center" style="background:var(--cs-bg)">
     <div class="w-full flex items-center justify-between pt-2">
       <span id="breath-standard-badge" class="text-[10px] font-mono-num uppercase px-3 py-1 rounded-full cs-badge">SAS DE RESPIRATION</span>
       <span id="breath-sleep-badge" class="hidden text-[10px] font-mono-num uppercase px-3 py-1 rounded-full cs-badge" style="color:var(--cs-warn-text);border-color:rgba(245,158,11,0.4);background:rgba(245,158,11,0.15)">🌙 BLOCUS DU SOMMEIL</span>
@@ -1365,14 +1387,14 @@
   </div>
 
   <!-- MODALE BILAN MATINAL -->
-  <div id="morning-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
+  <div id="morning-modal" role="dialog" aria-modal="true" aria-label="Routine du matin" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
     <div class="w-full max-w-sm cs-card rounded-3xl p-5 space-y-4" style="border-color:var(--cs-warn)">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <i data-lucide="sunrise" class="w-5 h-5 cs-text-warn"></i>
           <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Bilan du Matin</h2>
         </div>
-        <button onclick="closeMorningModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closeMorningModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <p class="text-xs cs-text-sub">Enregistre ton sommeil de la nuit et valide la journée d'hier.</p>
 
@@ -1399,7 +1421,7 @@
   </div>
 
   <!-- MODALE GUIDAGE PARAMÈTRES RESTREINTS (ANDROID 13+) -->
-  <div id="restricted-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
+  <div id="restricted-modal" role="dialog" aria-modal="true" aria-label="Réglages restreints" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-center justify-center p-4">
     <div class="w-full max-w-sm cs-card rounded-3xl p-5 space-y-4 shadow-2xl" style="border-color:var(--cs-accent-border)">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -1408,7 +1430,7 @@
           </div>
           <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Déblocage Android 13+</h2>
         </div>
-        <button onclick="closeRestrictedModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closeRestrictedModal()" class="cs-text-dim"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
       <p class="text-xs cs-text-sub leading-relaxed">
@@ -1441,11 +1463,11 @@
   </div>
 
   <!-- MODALE CHOIX D'APPLICATIONS (NATIF) -->
-  <div id="apps-modal" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-end justify-center">
+  <div id="apps-modal" role="dialog" aria-modal="true" aria-label="Choisir une application" class="fixed inset-0 z-50 hidden cs-modal-overlay flex items-end justify-center">
     <div class="w-full max-w-md cs-modal-card rounded-t-3xl p-5 space-y-3 max-h-[88vh] flex flex-col">
       <div class="flex items-center justify-between">
         <h2 class="text-base font-extrabold" style="color:var(--cs-text)">Applications à surveiller</h2>
-        <button onclick="closeAppPicker()" class="p-1.5 rounded-xl cs-btn-subtle"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button aria-label="Fermer" onclick="closeAppPicker()" class="p-1.5 rounded-xl cs-btn-subtle"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <input id="apps-search" type="text" oninput="renderAppPicker()" placeholder="Rechercher..." class="w-full cs-input rounded-xl px-3 py-2 text-xs" />
       <div id="apps-picker-list" class="space-y-1.5 overflow-y-auto no-scrollbar min-h-0 flex-1"></div>
@@ -1455,1833 +1477,7 @@
 
   <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] max-w-[90%] px-4 py-2 rounded-xl cs-card text-xs text-center shadow-lg" style="color:var(--cs-text)"></div>
 
-  <script>
-    // --- 1. PONT NATIF ANDROID (AndroidBridge injecté par MainActivity) ---
-    const NATIVE = typeof window.AndroidBridge !== 'undefined';
-    function nb(method, ...args) {
-      try { return window.AndroidBridge[method](...args); } catch (e) { console.error('AndroidBridge.' + method, e); return null; }
-    }
-    function nbJson(method, ...args) {
-      const r = nb(method, ...args);
-      if (!r) return null;
-      try { return JSON.parse(r); } catch (e) { return null; }
-    }
-    let toastTimer = null;
-    function toast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
-    }
-    function esc(s) {
-      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    }
-
-    // --- 2. CATALOGUE PRESETS ---
-    const PRESET_HABITS = [
-      { id: 'hab_book', name: 'Lecture (Livre)', target: '30 min', icon: 'book-open' },
-      { id: 'hab_sport', name: 'Sport & Musculation', target: 'Séance', icon: 'dumbbell' },
-      { id: 'hab_sleep', name: 'Sommeil 8 Heures', target: '≥ 8h', icon: 'moon' }
-    ];
-    const PRESET_DETOX = [
-      { id: 'det_porn', name: 'Abstinence', type: 'abstinence', icon: 'shield-off' },
-      { id: 'det_screen', name: "Temps d'écran Global", type: 'screentime', limitHours: 2.0, icon: 'smartphone' }
-    ];
-    const DEFAULT_APPS = [
-      { id: 'app_insta', pkg: 'com.instagram.android', name: 'Instagram', grayscale: true, breathGate: true, usedMins: 0 },
-      { id: 'app_tiktok', pkg: 'com.zhiliaoapp.musically', name: 'TikTok', grayscale: true, breathGate: true, usedMins: 0 },
-      { id: 'app_youtube', pkg: 'com.google.android.youtube', name: 'YouTube', grayscale: false, breathGate: true, usedMins: 0 }
-    ];
-
-    const STORAGE_KEY = 'cosmos_android_v3_state';
-    const THEME_KEY = 'cosmos_theme';
-    const MODE_KEY = 'cosmos_mode';
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { habits: [], detox: [], history: {}, shieldApps: JSON.parse(JSON.stringify(DEFAULT_APPS)), reading: defaultReadingState() };
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.detox)) {
-          parsed.detox.forEach(d => {
-            if (d.id === 'det_porn' || d.name === 'No Porn / Abstinence') {
-              d.name = 'Abstinence';
-            }
-          });
-        }
-        return parsed;
-      } catch (e) {
-        return { habits: [], detox: [], history: {}, shieldApps: JSON.parse(JSON.stringify(DEFAULT_APPS)), reading: defaultReadingState() };
-      }
-    }
-    let state = loadState();
-    let monthOffset = 0;
-    let activeApp = null;
-    let breathTimer = null;
-    let sessionTimer = null;
-    let sessionRemainingSec = 0;
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        console.error('Sauvegarde impossible', e);
-        toast('Stockage local plein : retire une couverture ou une session');
-      }
-      pushShieldConfig();
-    }
-
-    function pushShieldConfig() {
-      if (!NATIVE) return;
-      const cfg = state.shieldApps.filter(a => a.pkg).map(a => ({ pkg: a.pkg, name: a.name, grayscale: !!a.grayscale, breathGate: !!a.breathGate }));
-      nb('setShieldConfig', JSON.stringify(cfg));
-    }
-
-    function getDateKey(d = new Date()) {
-      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    }
-    function getDayRec(key = getDateKey()) {
-      if (!state.history[key]) state.history[key] = { completedHabits: [], relapses: 0, screenTimeHours: 0, sleepHours: 0 };
-      return state.history[key];
-    }
-    function updateClock() {
-      const now = new Date();
-      document.getElementById('live-system-date').textContent = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(now);
-      updateAbstinenceTimers();
-      checkAutoNotifications(now);
-      updateSleepLiveStatus();
-    }
-
-    // --- 3. GESTION DES THÈMES & LUMINOSITÉ ---
-    function initTheme() {
-      const t = localStorage.getItem(THEME_KEY) || 'warrior';
-      const m = localStorage.getItem(MODE_KEY) || 'dark';
-      applyTheme(t, m);
-      if (NATIVE) {
-        const v = nb('getGrayscaleIntensity');
-        if (v) {
-          document.getElementById('gray-intensity-range').value = v;
-          document.getElementById('gray-intensity-txt').textContent = v + '%';
-        }
-      }
-      loadNotifSettings();
-    }
-
-    function setTheme(t) {
-      const m = document.documentElement.getAttribute('data-mode') || 'dark';
-      applyTheme(t, m);
-    }
-    function setMode(m) {
-      const t = document.documentElement.getAttribute('data-theme') || 'cosmic';
-      applyTheme(t, m);
-    }
-
-    function applyTheme(theme, mode) {
-      document.documentElement.setAttribute('data-theme', theme);
-      document.documentElement.setAttribute('data-mode', mode);
-      localStorage.setItem(THEME_KEY, theme);
-      localStorage.setItem(MODE_KEY, mode);
-
-      // Met à jour les boutons de sélection de thèmes
-      ['cosmic', 'calm', 'warrior', 'blue'].forEach(k => {
-        const btn = document.getElementById('theme-btn-' + k);
-        if (btn) btn.classList.toggle('active', k === theme);
-      });
-
-      const badge = document.getElementById('current-theme-badge');
-      if (badge) {
-        const names = { cosmic: 'Cosmique', calm: 'White Calm', warrior: 'Warrior', blue: 'Blue & Black' };
-        badge.textContent = (names[theme] || theme) + ' • ' + (mode === 'dark' ? 'Sombre' : 'Clair');
-      }
-
-      // Boutons mode
-      const bd = document.getElementById('btn-mode-dark');
-      const bl = document.getElementById('btn-mode-light');
-      if (mode === 'dark') {
-        bd.style.background = 'var(--cs-accent)'; bd.style.color = '#ffffff'; bd.style.borderColor = 'var(--cs-accent)';
-        bl.style.background = ''; bl.style.color = ''; bl.style.borderColor = '';
-      } else {
-        bl.style.background = 'var(--cs-accent)'; bl.style.color = '#ffffff'; bl.style.borderColor = 'var(--cs-accent)';
-        bd.style.background = ''; bd.style.color = ''; bd.style.borderColor = '';
-      }
-
-      // Meta theme-color
-      const meta = document.getElementById('meta-theme-color');
-      const cs = getComputedStyle(document.documentElement);
-      meta.content = cs.getPropertyValue('--cs-bg').trim();
-
-      // Si l'onglet Grilles est ouvert, rafraîchit pour ajuster les couleurs
-      if (!document.getElementById('tab-grids').classList.contains('hidden')) renderGrids();
-
-      lucide.createIcons();
-    }
-
-    // --- 4. INTENSITÉ DU FILTRE GRIS (OVERLAY SANS ADB) ---
-    function onGrayIntensityChange(val) {
-      document.getElementById('gray-intensity-txt').textContent = val + '%';
-      if (NATIVE) nb('setGrayscaleIntensity', parseInt(val));
-    }
-    function restoreColors() {
-      if (NATIVE) nb('restoreColors');
-      document.documentElement.classList.remove('grayscale-active');
-      toast('Couleurs rétablies');
-    }
-
-    // --- 5. GESTION DU SOMMEIL, COUVRE-FEU & NOTIFICATIONS ---
-    let sleepSettings = {
-      notifCurfew: true,
-      curfewTime: '22:00',
-      notifMorning: true,
-      morningTime: '08:00',
-      sleepBlock: true,
-      blockStart: '22:00',
-      blockEnd: '08:00',
-      sleepGrayscale: true,
-      shield: true
-    };
-
-    function isTimeInRange(curH, curM, startStr, endStr) {
-      const [sh, sm] = (startStr || '22:00').split(':').map(Number);
-      const [eh, em] = (endStr || '08:00').split(':').map(Number);
-      const cur = curH * 60 + curM;
-      const start = (sh || 0) * 60 + (sm || 0);
-      const end = (eh || 0) * 60 + (em || 0);
-      if (start <= end) {
-        return cur >= start && cur < end;
-      } else {
-        return cur >= start || cur < end;
-      }
-    }
-
-    function isSleepBlockActiveNow() {
-      if (!sleepSettings.sleepBlock) return false;
-      if (NATIVE) {
-        try {
-          const res = nb('isSleepBlockActive');
-          if (res === 'true' || res === true) return true;
-        } catch(e) {}
-      }
-      const now = new Date();
-      return isTimeInRange(now.getHours(), now.getMinutes(), sleepSettings.blockStart, sleepSettings.blockEnd);
-    }
-
-    function calcDurationHours(startStr, endStr) {
-      const [sh, sm] = (startStr || '22:00').split(':').map(Number);
-      const [eh, em] = (endStr || '08:00').split(':').map(Number);
-      let diff = (eh * 60 + em) - (sh * 60 + sm);
-      if (diff <= 0) diff += 24 * 60;
-      const h = Math.floor(diff / 60);
-      const m = diff % 60;
-      return m > 0 ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;
-    }
-
-    function updateSleepLiveStatus() {
-      const active = isSleepBlockActiveNow();
-      const badge = document.getElementById('sleep-status-badge');
-      if (badge) {
-        if (active) {
-          badge.textContent = '🌙 BLOCUS EN COURS';
-          badge.style.color = 'var(--cs-warn-text)';
-          badge.style.borderColor = 'rgba(245,158,11,0.5)';
-          badge.style.background = 'rgba(245,158,11,0.18)';
-        } else {
-          badge.textContent = `${sleepSettings.blockStart || '22:00'} → ${sleepSettings.blockEnd || '08:00'}`;
-          badge.style.color = '';
-          badge.style.borderColor = '';
-          badge.style.background = '';
-        }
-      }
-
-      const shieldPill = document.getElementById('shield-sleep-pill');
-      if (shieldPill) {
-        shieldPill.textContent = `${sleepSettings.blockStart || '22:00'} — ${sleepSettings.blockEnd || '08:00'}`;
-        if (active) {
-          shieldPill.style.color = 'var(--cs-warn-text)';
-          shieldPill.style.borderColor = 'rgba(245,158,11,0.5)';
-        } else {
-          shieldPill.style.color = '';
-          shieldPill.style.borderColor = '';
-        }
-      }
-
-      const shieldSub = document.getElementById('shield-sleep-sub');
-      if (shieldSub) {
-        if (active) {
-          shieldSub.textContent = '🔒 Verrouillage nocturne actuellement actif';
-          shieldSub.style.color = 'var(--cs-warn-text)';
-        } else {
-          shieldSub.textContent = `Verrouillage nocturne des apps (${sleepSettings.blockStart || '22:00'} à ${sleepSettings.blockEnd || '08:00'})`;
-          shieldSub.style.color = '';
-        }
-      }
-    }
-
-    function updateSleepUI() {
-      const start = sleepSettings.blockStart || '22:00';
-      const end = sleepSettings.blockEnd || '08:00';
-      const dur = calcDurationHours(start, end);
-      const sum = document.getElementById('sleep-duration-summary');
-      if (sum) {
-        sum.textContent = `Durée : ${dur} de repos nocturne (${start} → ${end})`;
-      }
-      updateSleepLiveStatus();
-      if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
-    }
-
-    function loadSleepSettings() {
-      if (NATIVE) {
-        const s = nbJson('getSleepSettings');
-        if (s && typeof s === 'object') {
-          sleepSettings = { ...sleepSettings, ...s };
-        }
-      } else {
-        try {
-          const raw = localStorage.getItem('cs_sleep_settings');
-          if (raw) {
-            sleepSettings = { ...sleepSettings, ...JSON.parse(raw) };
-          } else {
-            const oldNotif = localStorage.getItem('cs_notif_prefs');
-            if (oldNotif) {
-              const p = JSON.parse(oldNotif);
-              if ('curfew' in p) sleepSettings.notifCurfew = p.curfew !== false;
-              if ('morning' in p) sleepSettings.notifMorning = p.morning !== false;
-              if ('shield' in p) sleepSettings.shield = p.shield !== false;
-              if (p.curfewTime) sleepSettings.curfewTime = p.curfewTime;
-              if (p.morningTime) sleepSettings.morningTime = p.morningTime;
-            }
-          }
-        } catch(e) {}
-      }
-
-      const elCurfew = document.getElementById('notif-curfew');
-      if (elCurfew) elCurfew.checked = sleepSettings.notifCurfew !== false;
-      const elCurfewTime = document.getElementById('sleep-notif-curfew-time');
-      if (elCurfewTime) elCurfewTime.value = sleepSettings.curfewTime || '22:00';
-
-      const elMorning = document.getElementById('notif-morning');
-      if (elMorning) elMorning.checked = sleepSettings.notifMorning !== false;
-      const elMorningTime = document.getElementById('sleep-notif-morning-time');
-      if (elMorningTime) elMorningTime.value = sleepSettings.morningTime || '08:00';
-
-      const elBlock = document.getElementById('sleep-block-toggle');
-      if (elBlock) elBlock.checked = sleepSettings.sleepBlock !== false;
-
-      const elBlockStart = document.getElementById('sleep-block-start');
-      if (elBlockStart) elBlockStart.value = sleepSettings.blockStart || '22:00';
-
-      const elBlockEnd = document.getElementById('sleep-block-end');
-      if (elBlockEnd) elBlockEnd.value = sleepSettings.blockEnd || '08:00';
-
-      const elGray = document.getElementById('sleep-grayscale-toggle');
-      if (elGray) elGray.checked = sleepSettings.sleepGrayscale !== false;
-
-      const elShield = document.getElementById('notif-shield');
-      if (elShield) elShield.checked = sleepSettings.shield !== false;
-
-      updateSleepUI();
-    }
-
-    function saveSleepSettings() {
-      const elCurfew = document.getElementById('notif-curfew');
-      const elCurfewTime = document.getElementById('sleep-notif-curfew-time');
-      const elMorning = document.getElementById('notif-morning');
-      const elMorningTime = document.getElementById('sleep-notif-morning-time');
-      const elBlock = document.getElementById('sleep-block-toggle');
-      const elBlockStart = document.getElementById('sleep-block-start');
-      const elBlockEnd = document.getElementById('sleep-block-end');
-      const elGray = document.getElementById('sleep-grayscale-toggle');
-      const elShield = document.getElementById('notif-shield');
-
-      if (elCurfew) sleepSettings.notifCurfew = elCurfew.checked;
-      if (elCurfewTime) sleepSettings.curfewTime = elCurfewTime.value || '22:00';
-      if (elMorning) sleepSettings.notifMorning = elMorning.checked;
-      if (elMorningTime) sleepSettings.morningTime = elMorningTime.value || '08:00';
-      if (elBlock) sleepSettings.sleepBlock = elBlock.checked;
-      if (elBlockStart) sleepSettings.blockStart = elBlockStart.value || '22:00';
-      if (elBlockEnd) sleepSettings.blockEnd = elBlockEnd.value || '08:00';
-      if (elGray) sleepSettings.sleepGrayscale = elGray.checked;
-      if (elShield) sleepSettings.shield = elShield.checked;
-
-      localStorage.setItem('cs_sleep_settings', JSON.stringify(sleepSettings));
-      localStorage.setItem('cs_notif_prefs', JSON.stringify({
-        shield: sleepSettings.shield,
-        curfew: sleepSettings.notifCurfew,
-        morning: sleepSettings.notifMorning,
-        curfewTime: sleepSettings.curfewTime,
-        morningTime: sleepSettings.morningTime
-      }));
-
-      if (NATIVE) {
-        nb('setSleepSettings', JSON.stringify(sleepSettings));
-      }
-
-      updateSleepUI();
-      toast('Paramètres du sommeil mis à jour');
-    }
-
-    function onSleepBlockTimeChange() {
-      const elStart = document.getElementById('sleep-block-start');
-      const elEnd = document.getElementById('sleep-block-end');
-      const elCurfewTime = document.getElementById('sleep-notif-curfew-time');
-      const elMorningTime = document.getElementById('sleep-notif-morning-time');
-      if (elStart && elCurfewTime) elCurfewTime.value = elStart.value;
-      if (elEnd && elMorningTime) elMorningTime.value = elEnd.value;
-      saveSleepSettings();
-    }
-
-    function setSleepPreset(start, end) {
-      const elStart = document.getElementById('sleep-block-start');
-      const elEnd = document.getElementById('sleep-block-end');
-      const elCurfewTime = document.getElementById('sleep-notif-curfew-time');
-      const elMorningTime = document.getElementById('sleep-notif-morning-time');
-      if (elStart) elStart.value = start;
-      if (elEnd) elEnd.value = end;
-      if (elCurfewTime) elCurfewTime.value = start;
-      if (elMorningTime) elMorningTime.value = end;
-      saveSleepSettings();
-    }
-
-    function loadNotifSettings() { loadSleepSettings(); }
-    function saveNotifSettings() { saveSleepSettings(); }
-
-    function openShieldNotifChannel() {
-      if (NATIVE) {
-        nb('openShieldNotificationSettings');
-      } else {
-        toast("Disponible dans l'application Android");
-      }
-    }
-
-    function emergencyUnlockGate() {
-      if (confirm("Déverrouillage exceptionnel de 1 minute pendant le blocus nocturne. Es-tu certain(e) ?")) {
-        startAppSession(1);
-      }
-    }
-
-    // --- 6. RENDU DE L'ONGLET AUJOURD'HUI ---
-    function renderToday() {
-      const todayKey = getDateKey();
-      const rec = getDayRec(todayKey);
-
-      // Bannière Bilan du Matin : visible seulement si pas encore rempli aujourd'hui
-      const morningBanner = document.getElementById('morning-banner');
-      if (morningBanner) {
-        morningBanner.classList.toggle('hidden', !!rec.morningDone);
-      }
-
-      const totalMins = Math.round(rec.screenTimeHours * 60);
-      const h = Math.floor(totalMins / 60);
-      const m = String(totalMins % 60).padStart(2, '0');
-      document.getElementById('today-screentime').textContent = `${h}h ${m}m`;
-
-      const st = state.detox.find(d => d.type === 'screentime');
-      const limit = st ? st.limitHours : 2.0;
-      document.getElementById('screentime-target-label').textContent = `/ Max ${limit}h`;
-      document.getElementById('screentime-bar').style.width = `${Math.min(100, (rec.screenTimeHours / limit) * 100)}%`;
-
-      const isEmpty = state.habits.length === 0 && state.detox.length === 0;
-      document.getElementById('empty-state').classList.toggle('hidden', !isEmpty);
-      document.getElementById('habits-wrapper').classList.toggle('hidden', state.habits.length === 0);
-      document.getElementById('detox-wrapper').classList.toggle('hidden', state.detox.length === 0);
-
-      // Habitudes
-      const hBox = document.getElementById('habits-container');
-      hBox.innerHTML = '';
-      state.habits.forEach(habit => {
-        const done = rec.completedHabits.includes(habit.id);
-        const streak = calcStreak(habit.id);
-        hBox.innerHTML += `
-          <div onclick="toggleHabit('${habit.id}')" class="cs-card rounded-2xl p-3.5 flex items-center justify-between cursor-pointer transition ${done ? 'cs-bg-success' : ''}">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl flex items-center justify-center border" style="background:${done ? 'var(--cs-success)' : 'var(--cs-accent-bg)'};color:${done ? '#ffffff' : 'var(--cs-accent-light)'};border-color:${done ? 'var(--cs-success)' : 'var(--cs-accent-border)'}">
-                <i data-lucide="${done ? 'check' : (habit.icon || 'star')}" class="w-5 h-5"></i>
-              </div>
-              <div>
-                <h3 class="text-sm font-bold ${done ? 'line-through opacity-80' : ''}" style="color:${done ? 'var(--cs-success-text)' : 'var(--cs-text)'}">${habit.name}</h3>
-                <p class="text-[11px] cs-text-dim">${habit.target}</p>
-              </div>
-            </div>
-            <span class="font-mono-num text-xs font-bold px-2 py-1 rounded-lg cs-badge">🔥 ${streak} j</span>
-          </div>
-        `;
-      });
-
-      // Detox
-      const dBox = document.getElementById('detox-container');
-      dBox.innerHTML = '';
-      state.detox.forEach(item => {
-        if (item.type === 'abstinence') {
-          dBox.innerHTML += `
-            <div class="cs-card rounded-2xl p-4 space-y-3">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-9 h-9 rounded-xl flex items-center justify-center cs-text-accent" style="background:var(--cs-accent-bg);border:1px solid var(--cs-accent-border)"><i data-lucide="${item.icon}" class="w-4 h-4"></i></div>
-                  <div><h3 class="text-sm font-bold" style="color:var(--cs-text)">${item.name}</h3><p class="text-[10px] cs-text-dim">Compteur temps réel</p></div>
-                </div>
-                <button onclick="resetAbstinence('${item.id}')" class="px-2.5 py-1.5 rounded-xl cs-bg-danger text-[11px] font-semibold" style="color:var(--cs-danger-text)">Rechute (0)</button>
-              </div>
-              <div class="grid grid-cols-3 gap-2 text-center">
-                <div class="rounded-xl p-2" style="background:var(--cs-input-bg);border:1px solid var(--cs-input-border)"><span id="d-${item.id}" class="font-mono-num text-lg font-extrabold" style="color:var(--cs-text)">0</span><p class="text-[10px] cs-text-dim uppercase">Jours</p></div>
-                <div class="rounded-xl p-2" style="background:var(--cs-input-bg);border:1px solid var(--cs-input-border)"><span id="h-${item.id}" class="font-mono-num text-lg font-extrabold cs-text-accent">0</span><p class="text-[10px] cs-text-dim uppercase">Heures</p></div>
-                <div class="rounded-xl p-2" style="background:var(--cs-input-bg);border:1px solid var(--cs-input-border)"><span id="m-${item.id}" class="font-mono-num text-lg font-extrabold" style="color:var(--cs-accent2)">0</span><p class="text-[10px] cs-text-dim uppercase">Minutes</p></div>
-              </div>
-            </div>
-          `;
-        } else if (item.type === 'screentime') {
-          const isOver = rec.screenTimeHours > item.limitHours;
-          dBox.innerHTML += `
-            <div class="cs-card rounded-2xl p-4 flex items-center justify-between">
-              <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:${isOver ? 'var(--cs-danger-bg)' : 'var(--cs-accent-bg)'};color:${isOver ? 'var(--cs-danger-text)' : 'var(--cs-accent-light)'};border:1px solid ${isOver ? 'var(--cs-danger-border)' : 'var(--cs-accent-border)'}"><i data-lucide="smartphone" class="w-4 h-4"></i></div>
-                <div><h3 class="text-sm font-bold" style="color:var(--cs-text)">${item.name}</h3><p class="text-[11px] font-semibold" style="color:${isOver ? 'var(--cs-danger-text)' : 'var(--cs-success-text)'}">${rec.screenTimeHours.toFixed(1)}h / Max ${item.limitHours}h</p></div>
-              </div>
-              <div class="flex items-center gap-1">
-                <button onclick="adjustLimit('${item.id}', -0.5)" class="w-7 h-7 rounded-lg font-bold cs-btn-subtle text-sm">-</button>
-                <span class="text-xs font-mono-num px-1 cs-text-accent">${item.limitHours}h</span>
-                <button onclick="adjustLimit('${item.id}', 0.5)" class="w-7 h-7 rounded-lg font-bold cs-btn-subtle text-sm">+</button>
-              </div>
-            </div>
-          `;
-        }
-      });
-      lucide.createIcons();
-    }
-
-    function toggleHabit(id) {
-      const rec = getDayRec();
-      const idx = rec.completedHabits.indexOf(id);
-      if (idx === -1) rec.completedHabits.push(id); else rec.completedHabits.splice(idx, 1);
-      saveState(); renderToday();
-    }
-
-    function calcStreak(id) {
-      let s = 0; const d = new Date();
-      for (let i = 0; i < 365; i++) {
-        const rec = state.history[getDateKey(d)];
-        if (rec && rec.completedHabits.includes(id)) s++;
-        else if (i > 0) break;
-        d.setDate(d.getDate() - 1);
-      }
-      return s;
-    }
-
-    function resetAbstinence(id) {
-      const item = state.detox.find(d => d.id === id);
-      if (!item) return;
-      item.startedAt = Date.now();
-      getDayRec().relapses = (getDayRec().relapses || 0) + 1;
-      saveState(); renderToday();
-    }
-
-    function adjustLimit(id, delta) {
-      const item = state.detox.find(d => d.id === id);
-      if (!item) return;
-      item.limitHours = Math.max(0.5, Math.min(12, item.limitHours + delta));
-      saveState(); renderToday();
-    }
-
-    function updateAbstinenceTimers() {
-      const now = Date.now();
-      state.detox.filter(d => d.type === 'abstinence').forEach(item => {
-        const diff = Math.max(0, now - (item.startedAt || now));
-        const d = Math.floor(diff / (1000 * 60 * 60 * 24));
-        const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
-        const m = Math.floor((diff / (1000 * 60)) % 60);
-        if (document.getElementById(`d-${item.id}`)) document.getElementById(`d-${item.id}`).textContent = d;
-        if (document.getElementById(`h-${item.id}`)) document.getElementById(`h-${item.id}`).textContent = h;
-        if (document.getElementById(`m-${item.id}`)) document.getElementById(`m-${item.id}`).textContent = m;
-      });
-    }
-
-    // --- 7. GRILLES MOIS INDICATIVES & BULLE DE DÉTAIL ---
-    function changeMonth(dir) { monthOffset += dir; hideDayBubble(); renderGrids(); }
-
-    function renderGrids() {
-      const now = new Date();
-      const targetDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
-      const year = targetDate.getFullYear();
-      const month = targetDate.getMonth();
-
-      document.getElementById('grid-month-title').textContent = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(targetDate);
-
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const firstDayIdx = (new Date(year, month, 1).getDay() + 6) % 7;
-
-      const gGrid = document.getElementById('green-grid');
-      const rGrid = document.getElementById('red-grid');
-      gGrid.innerHTML = ''; rGrid.innerHTML = '';
-
-      for (let i = 0; i < firstDayIdx; i++) {
-        gGrid.innerHTML += `<div class="h-9"></div>`;
-        rGrid.innerHTML += `<div class="h-9"></div>`;
-      }
-
-      const totalH = state.habits.length;
-      const st = state.detox.find(d => d.type === 'screentime');
-      const limit = st ? st.limitHours : 2.0;
-
-      let sumRatio = 0, countD = 0, violations = 0;
-      const todayKey = getDateKey(now);
-
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dObj = new Date(year, month, day);
-        const key = getDateKey(dObj);
-        const rec = state.history[key];
-        const isToday = key === todayKey;
-
-        // Grille Verte (Habitudes)
-        let ratio = 0;
-        if (rec && totalH > 0) ratio = rec.completedHabits.filter(id => state.habits.some(h => h.id === id)).length / totalH;
-        if (dObj <= now && totalH > 0) { sumRatio += ratio; countD++; }
-
-        let gBg = 'var(--cs-grid-empty)';
-        let gBorder = 'var(--cs-grid-empty-border)';
-        let gText = 'var(--cs-text-dim)';
-        let gExtra = '';
-        if (ratio > 0 && ratio <= 0.34) { gBg = '#064e3b'; gText = '#a7f3d0'; gBorder = '#065f46'; }
-        else if (ratio > 0.34 && ratio <= 0.67) { gBg = '#059669'; gText = '#ffffff'; gBorder = '#10b981'; }
-        else if (ratio >= 1) { gBg = '#10b981'; gText = '#ffffff'; gBorder = '#34d399'; gExtra = 'font-weight:800;box-shadow:0 0 10px rgba(16,185,129,0.55)'; }
-
-        gGrid.innerHTML += `<button onclick="showDayBubble('${key}',this,'green',event)" class="h-9 rounded-xl text-xs font-mono-num flex items-center justify-center transition active:scale-95 ${isToday ? 'ring-2' : ''}" style="background:${gBg};border:1px solid ${gBorder};color:${gText};${gExtra};${isToday ? 'outline:2px solid var(--cs-accent);outline-offset:1px' : ''}">${day}</button>`;
-
-        // Grille Rouge (Detox & Écarts)
-        let redSev = 0;
-        if (rec) {
-          if (rec.relapses > 0) redSev += rec.relapses * 2;
-          if (rec.screenTimeHours > limit) redSev += 2;
-        }
-        if (redSev > 0) violations++;
-
-        let rBg = 'var(--cs-grid-empty)';
-        let rBorder = 'var(--cs-grid-empty-border)';
-        let rText = 'var(--cs-text-dim)';
-        let rExtra = '';
-        if (redSev === 1) { rBg = '#4c0519'; rText = '#fecdd3'; rBorder = '#881337'; }
-        else if (redSev === 2) { rBg = '#9f1239'; rText = '#ffffff'; rBorder = '#e11d48'; }
-        else if (redSev >= 3) { rBg = '#e11d48'; rText = '#ffffff'; rBorder = '#ff2a55'; rExtra = 'font-weight:800;box-shadow:0 0 12px rgba(225,29,72,0.6)'; }
-
-        rGrid.innerHTML += `<button onclick="showDayBubble('${key}',this,'red',event)" class="h-9 rounded-xl text-xs font-mono-num flex items-center justify-center transition active:scale-95 ${isToday ? 'ring-2' : ''}" style="background:${rBg};border:1px solid ${rBorder};color:${rText};${rExtra};${isToday ? 'outline:2px solid var(--cs-accent);outline-offset:1px' : ''}">${day}</button>`;
-      }
-
-      document.getElementById('green-score').textContent = `${countD > 0 ? Math.round((sumRatio/countD)*100) : 0}% ce mois`;
-      document.getElementById('red-score').textContent = `${violations} jour(s) écart`;
-    }
-
-    // --- 8. BULLE FLOTTANTE SUR LE JOUR CLIQUE ---
-    function showDayBubble(key, el, type, event) {
-      if (event) event.stopPropagation();
-      hideDayBubble();
-
-      const rec = state.history[key];
-      const bubble = document.getElementById('day-bubble');
-      const content = document.getElementById('day-bubble-content');
-      const title = document.getElementById('day-bubble-title');
-
-      const parts = key.split('-');
-      const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-      title.textContent = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
-
-      let html = '';
-      const totalH = state.habits.length;
-      const doneHabits = (rec && rec.completedHabits) ? rec.completedHabits : [];
-
-      // Habitudes
-      if (totalH > 0) {
-        html += '<div class="space-y-1">';
-        html += `<div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider cs-text-dim"><span>Habitudes (${doneHabits.length}/${totalH})</span></div>`;
-        state.habits.forEach(h => {
-          const isDone = doneHabits.includes(h.id);
-          html += `
-            <div class="flex items-center justify-between py-0.5">
-              <span class="truncate pr-2 ${isDone ? 'cs-text-sub line-through opacity-80' : 'cs-text-sub'}">${esc(h.name)}</span>
-              <span class="font-mono-num text-xs ${isDone ? 'cs-text-success font-bold' : 'cs-text-dim'}">${isDone ? '✓' : '—'}</span>
-            </div>`;
-        });
-        html += '</div>';
-      }
-
-      // Métriques (Temps d'écran, Sommeil, Écarts)
-      const st = rec ? (rec.screenTimeHours || 0) : 0;
-      const sleep = rec ? (rec.sleepHours || 0) : 0;
-      const relapses = rec ? (rec.relapses || 0) : 0;
-
-      html += '<div class="pt-1.5 space-y-1 text-[11px]" style="border-top:1px solid var(--cs-card-border)">';
-      if (st > 0) {
-        const mins = Math.round(st * 60);
-        const h = Math.floor(mins / 60);
-        const m = mins % 60;
-        html += `<div class="flex items-center justify-between"><span class="cs-text-dim">📱 Temps d'écran</span><span class="font-mono-num font-bold cs-text-accent">${h}h ${String(m).padStart(2,'0')}m</span></div>`;
-      }
-      if (sleep > 0) {
-        html += `<div class="flex items-center justify-between"><span class="cs-text-dim">😴 Sommeil</span><span class="font-mono-num font-bold cs-text-success">${sleep}h</span></div>`;
-      }
-      if (relapses > 0) {
-        html += `<div class="flex items-center justify-between"><span class="cs-text-dim">⚠️ Écarts / rechutes</span><span class="font-mono-num font-bold cs-text-danger">${relapses}</span></div>`;
-      } else if (rec && (totalH > 0 || st > 0 || sleep > 0)) {
-        html += `<div class="flex items-center justify-between"><span class="cs-text-dim">🛡️ Bouclier detox</span><span class="font-mono-num font-bold cs-text-success">Clean (0 écart)</span></div>`;
-      }
-
-      if (totalH === 0 && st === 0 && sleep === 0 && relapses === 0) {
-        html = '<p class="text-xs cs-text-dim py-1 text-center">Aucune activité enregistrée ce jour.</p>';
-      } else {
-        html += '</div>';
-      }
-
-      content.innerHTML = html;
-
-      // Positionnement de la bulle
-      bubble.classList.remove('hidden');
-      const bWidth = 240;
-      const rect = el.getBoundingClientRect();
-      let left = rect.left + rect.width / 2 - bWidth / 2;
-      left = Math.max(12, Math.min(window.innerWidth - bWidth - 12, left));
-      bubble.style.left = left + 'px';
-      bubble.style.width = bWidth + 'px';
-
-      const bHeight = bubble.offsetHeight || 135;
-      const arrow = document.getElementById('day-bubble-arrow');
-      const arrowLeft = Math.max(16, Math.min(bWidth - 16, (rect.left + rect.width / 2) - left));
-      arrow.style.left = arrowLeft + 'px';
-      arrow.style.marginLeft = '-6px';
-
-      // Affichage au-dessus ou au-dessous selon la hauteur disponible dans le viewport
-      if (rect.top - bHeight - 12 < 55) {
-        // En dessous de la case
-        bubble.style.top = (rect.bottom + 10) + 'px';
-        arrow.style.top = '-6px';
-        arrow.style.bottom = '';
-        arrow.style.transform = 'rotate(-135deg)';
-      } else {
-        // Au-dessus de la case
-        bubble.style.top = (rect.top - bHeight - 10) + 'px';
-        arrow.style.top = '';
-        arrow.style.bottom = '-6px';
-        arrow.style.transform = 'rotate(45deg)';
-      }
-
-      lucide.createIcons();
-      setTimeout(() => {
-        document.removeEventListener('click', hideDayBubble);
-        document.addEventListener('click', hideDayBubble, { once: true });
-      }, 50);
-    }
-
-    function hideDayBubble() {
-      document.getElementById('day-bubble').classList.add('hidden');
-    }
-
-    // --- 9. BOUCLIER D'APPS (SAS DE RESPIRATION & GRAYSCALE) ---
-    let installedApps = [];
-    let installedPkgs = {};
-    let gateMode = false;
-    let sessionPkg = null;
-
-    function loadInstalledApps() {
-      const l = nbJson('getInstalledApps');
-      if (Array.isArray(l)) { installedApps = l; installedPkgs = {}; l.forEach(a => { installedPkgs[a.pkg] = a.name; }); }
-    }
-
-    function renderShieldApps() {
-      const box = document.getElementById('shield-apps-list');
-      box.innerHTML = '';
-      if (state.shieldApps.length === 0) {
-        box.innerHTML = `<div class="cs-card rounded-2xl p-4 text-center text-xs cs-text-dim">Aucune application surveillée. Ajoute-en une ci-dessous.</div>`;
-      }
-      state.shieldApps.forEach(app => {
-        const unlinked = NATIVE && !app.pkg;
-        const missing = NATIVE && app.pkg && !installedPkgs[app.pkg];
-        const disabled = unlinked || missing;
-        const sub = unlinked ? '⚠️ Non liée à une app installée' : missing ? 'Non installée sur ce téléphone' : `${app.usedMins || 0} min aujourd'hui`;
-        box.innerHTML += `
-          <div class="cs-card rounded-2xl p-3.5 space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-9 h-9 rounded-xl flex items-center justify-center font-bold shrink-0 cs-text-accent" style="background:var(--cs-accent-bg);border:1px solid var(--cs-accent-border)">${esc(app.name.charAt(0))}</div>
-                <div class="min-w-0"><h3 class="text-sm font-bold truncate" style="color:var(--cs-text)">${esc(app.name)}</h3><p class="text-[10px] ${disabled ? 'cs-text-warn' : 'cs-text-dim'}">${sub}</p></div>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="removeShieldApp('${app.id}')" title="Retirer" class="p-2 rounded-xl cs-btn-subtle active:scale-95"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                <button onclick="launchShieldApp('${app.id}')" ${disabled ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl cs-btn-primary text-xs font-bold active:scale-95 ${disabled ? 'opacity-40' : ''}">Lancer</button>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-2 pt-1 text-xs" style="border-top:1px solid var(--cs-card-border)">
-              <label class="flex items-center justify-between p-2 rounded-xl cursor-pointer" style="background:var(--cs-input-bg);border:1px solid var(--cs-input-border)">
-                <span class="text-[11px] cs-text-sub">Filtre Gris Auto</span>
-                <input type="checkbox" ${app.grayscale ? 'checked' : ''} onchange="toggleAppRule('${app.id}', 'grayscale', this.checked)" class="w-4 h-4" />
-              </label>
-              <label class="flex items-center justify-between p-2 rounded-xl cursor-pointer" style="background:var(--cs-input-bg);border:1px solid var(--cs-input-border)">
-                <span class="text-[11px] cs-text-sub">Breath Gate</span>
-                <input type="checkbox" ${app.breathGate ? 'checked' : ''} onchange="toggleAppRule('${app.id}', 'breathGate', this.checked)" class="w-4 h-4" />
-              </label>
-            </div>
-          </div>
-        `;
-      });
-      lucide.createIcons();
-    }
-
-    function toggleAppRule(id, field, val) {
-      const app = state.shieldApps.find(a => a.id === id);
-      if (app) { app[field] = val; saveState(); }
-    }
-
-    function addShieldApp() {
-      const input = document.getElementById('new-app-name');
-      const name = input.value.trim();
-      if (!name) return;
-      state.shieldApps.push({ id: 'app_' + Date.now(), name, grayscale: true, breathGate: true, usedMins: 0 });
-      input.value = ''; saveState(); renderShieldApps();
-    }
-
-    function removeShieldApp(id) {
-      state.shieldApps = state.shieldApps.filter(a => a.id !== id);
-      saveState(); renderShieldApps();
-    }
-
-    function openAppPicker() {
-      loadInstalledApps();
-      document.getElementById('apps-search').value = '';
-      document.getElementById('apps-modal').classList.remove('hidden');
-      renderAppPicker();
-    }
-    function closeAppPicker() {
-      document.getElementById('apps-modal').classList.add('hidden');
-      renderShieldApps();
-    }
-    function renderAppPicker() {
-      const q = document.getElementById('apps-search').value.trim().toLowerCase();
-      const box = document.getElementById('apps-picker-list');
-      const list = installedApps.filter(a => !q || a.name.toLowerCase().includes(q));
-      box.innerHTML = list.length ? '' : '<p class="text-xs cs-text-dim text-center py-6">Aucune application trouvée.</p>';
-      list.forEach(a => {
-        const on = state.shieldApps.some(s => s.pkg === a.pkg);
-        box.innerHTML += `
-          <div onclick="togglePickerApp('${a.pkg}')" class="p-2.5 rounded-xl flex items-center justify-between cursor-pointer" style="background:${on ? 'var(--cs-accent-bg)' : 'var(--cs-input-bg)'};border:1px solid ${on ? 'var(--cs-accent-border)' : 'var(--cs-input-border)'}">
-            <div class="min-w-0"><p class="text-xs font-bold truncate" style="color:var(--cs-text)">${esc(a.name)}</p><p class="text-[10px] cs-text-dim truncate">${esc(a.pkg)}</p></div>
-            <span class="text-[11px] font-bold px-2 py-1 rounded-lg shrink-0 ${on ? 'cs-btn-primary' : 'cs-badge'}">${on ? 'Surveillée' : 'Ajouter'}</span>
-          </div>`;
-      });
-    }
-    function togglePickerApp(pkg) {
-      const idx = state.shieldApps.findIndex(s => s.pkg === pkg);
-      if (idx !== -1) {
-        state.shieldApps.splice(idx, 1);
-      } else {
-        const info = installedApps.find(a => a.pkg === pkg);
-        if (!info) return;
-        state.shieldApps.push({ id: 'app_' + pkg, name: info.name, pkg, grayscale: true, breathGate: true, usedMins: 0 });
-      }
-      saveState(); renderAppPicker(); syncAndroidUsageStats();
-    }
-
-    function launchShieldApp(id) {
-      const app = state.shieldApps.find(a => a.id === id);
-      if (!app) return;
-      activeApp = app;
-      if (NATIVE) {
-        if (!app.pkg) { toast("Lie d'abord cette app via « Choisir une application »"); return; }
-        gateMode = false;
-        if (app.breathGate) openBreathModal(app);
-        else if (!nb('launchApp', app.pkg)) toast("Impossible d'ouvrir " + app.name);
-        return;
-      }
-      if (app.grayscale) document.documentElement.classList.add('grayscale-active');
-      if (app.breathGate) openBreathModal(app); else startAppSession(5);
-    }
-
-    function openBreathModal(app) {
-      document.getElementById('breath-modal').classList.remove('hidden');
-      document.getElementById('breath-app-title').textContent = app.name;
-      const choices = document.getElementById('breath-durations');
-      const isNightLock = isSleepBlockActiveNow();
-
-      const sleepBadge = document.getElementById('breath-sleep-badge');
-      const standardBadge = document.getElementById('breath-standard-badge');
-      const sleepNotice = document.getElementById('breath-sleep-notice');
-      const subTitle = document.getElementById('breath-app-subtitle');
-      const mainCloseBtn = document.getElementById('breath-main-close-btn');
-
-      if (isNightLock) {
-        if (sleepBadge) sleepBadge.classList.remove('hidden');
-        if (standardBadge) standardBadge.classList.add('hidden');
-        if (sleepNotice) sleepNotice.classList.remove('hidden');
-        if (subTitle) subTitle.textContent = "Couvre-feu nocturne actif (" + (sleepSettings.blockStart || '22:00') + " - " + (sleepSettings.blockEnd || '08:00') + "). Les applications sont verrouillées pour préserver votre repos.";
-        if (choices) choices.classList.add('hidden');
-        if (mainCloseBtn) mainCloseBtn.textContent = "🌙 Fermer l'application et dormir";
-      } else {
-        if (sleepBadge) sleepBadge.classList.add('hidden');
-        if (standardBadge) standardBadge.classList.remove('hidden');
-        if (sleepNotice) sleepNotice.classList.add('hidden');
-        if (subTitle) subTitle.textContent = "Respire consciemment avant de décider du temps d'utilisation.";
-        if (choices) {
-          choices.classList.remove('hidden');
-          choices.classList.add('opacity-30', 'pointer-events-none');
-        }
-        if (mainCloseBtn) mainCloseBtn.textContent = "✋ J'ai fini / Fermer l'appli";
-      }
-
-      const circle = document.getElementById('breath-circle');
-      const phase = document.getElementById('breath-phase');
-      const sec = document.getElementById('breath-sec');
-      let rem = 6;
-      sec.textContent = `${rem}s`;
-      phase.textContent = isNightLock ? 'Couvre-feu' : 'Inspire...';
-      circle.style.transform = 'scale(1.15)';
-      if (breathTimer) clearInterval(breathTimer);
-      breathTimer = setInterval(() => {
-        rem--;
-        if (!isNightLock) {
-          if (rem > 3) { phase.textContent = 'Inspire...'; circle.style.transform = 'scale(1.15)'; }
-          else if (rem > 0) { phase.textContent = 'Expire...'; circle.style.transform = 'scale(0.75)'; }
-        } else {
-          phase.textContent = 'Sommeil...';
-          circle.style.transform = rem % 2 === 0 ? 'scale(1.05)' : 'scale(0.95)';
-        }
-        if (rem <= 0) {
-          clearInterval(breathTimer);
-          phase.textContent = isNightLock ? 'Nuit' : 'Prêt';
-          sec.textContent = isNightLock ? '💤' : 'Choisis';
-          circle.style.transform = 'scale(1)';
-          if (!isNightLock && choices) {
-            choices.classList.remove('opacity-30', 'pointer-events-none');
-          }
-        } else {
-          sec.textContent = `${rem}s`;
-        }
-      }, 1000);
-    }
-
-    function closeBreathModal() {
-      if (breathTimer) clearInterval(breathTimer);
-      document.getElementById('breath-modal').classList.add('hidden');
-    }
-
-    function declineGate() {
-      closeBreathModal();
-      if (NATIVE) {
-        const wasGate = gateMode;
-        gateMode = false; activeApp = null;
-        if (wasGate) nb('goHome');
-        return;
-      }
-      stopActiveSession();
-    }
-
-    function fmtMMSS(totalSec) {
-      return String(Math.floor(totalSec / 60)).padStart(2, '0') + ':' + String(totalSec % 60).padStart(2, '0');
-    }
-
-    function startAppSession(mins) {
-      closeBreathModal();
-      if (!activeApp) return;
-      if (NATIVE) {
-        gateMode = false;
-        nb('startSession', activeApp.pkg, mins);
-        refreshSession();
-        if (!nb('launchApp', activeApp.pkg)) toast("Impossible d'ouvrir " + activeApp.name);
-        return;
-      }
-      activeApp.usedMins = (activeApp.usedMins || 0) + mins;
-      const rec = getDayRec();
-      rec.screenTimeHours = Number((rec.screenTimeHours + (mins / 60)).toFixed(2));
-      saveState(); renderToday(); renderShieldApps();
-      document.getElementById('active-session-banner').classList.remove('hidden');
-      document.getElementById('banner-app-name').textContent = activeApp.name;
-      sessionRemainingSec = mins * 60;
-      if (sessionTimer) clearInterval(sessionTimer);
-      sessionTimer = setInterval(() => {
-        sessionRemainingSec--;
-        document.getElementById('banner-countdown').textContent = fmtMMSS(Math.max(0, sessionRemainingSec));
-        if (sessionRemainingSec <= 0) {
-          clearInterval(sessionTimer);
-          alert(`⏳ Temps écoulé sur ${activeApp.name} (${mins} min). Retour au sas de respiration !`);
-          openBreathModal(activeApp);
-        }
-      }, 1000);
-    }
-
-    function refreshSession() {
-      if (!NATIVE) return;
-      if (sessionTimer) { clearInterval(sessionTimer); sessionTimer = null; }
-      const banner = document.getElementById('active-session-banner');
-      const s = nbJson('getSession');
-      if (!s) { banner.classList.add('hidden'); sessionPkg = null; return; }
-      sessionPkg = s.pkg;
-      const app = state.shieldApps.find(a => a.pkg === s.pkg);
-      document.getElementById('banner-app-name').textContent = app ? app.name : s.pkg;
-      banner.classList.remove('hidden');
-      const tick = () => {
-        const rem = Math.max(0, Math.round((s.endsAt - Date.now()) / 1000));
-        document.getElementById('banner-countdown').textContent = fmtMMSS(rem);
-        if (rem <= 0) { clearInterval(sessionTimer); sessionTimer = null; banner.classList.add('hidden'); }
-      };
-      tick();
-      sessionTimer = setInterval(tick, 1000);
-    }
-
-    function stopActiveSession() {
-      if (sessionTimer) { clearInterval(sessionTimer); sessionTimer = null; }
-      document.getElementById('active-session-banner').classList.add('hidden');
-      document.documentElement.classList.remove('grayscale-active');
-      if (NATIVE && sessionPkg) { nb('endSession', sessionPkg); sessionPkg = null; }
-      activeApp = null;
-    }
-
-    // Appelé par le service natif
-    window.__nativeIntent = function () {
-      if (!NATIVE) return;
-      const it = nbJson('consumeIntent');
-      if (!it) return;
-      if (it.gate) {
-        const app = state.shieldApps.find(a => a.pkg === it.gate);
-        if (app) {
-          closeMorningModal();
-          document.getElementById('presets-modal').classList.add('hidden');
-          document.getElementById('apps-modal').classList.add('hidden');
-          activeApp = app; gateMode = true;
-          openBreathModal(app);
-        }
-      }
-      if (it.open === 'morning') openMorningModal();
-    };
-
-    window.__onNativeResume = function () {
-      refreshPermissions();
-      syncAndroidUsageStats();
-      refreshSession();
-      window.__nativeIntent();
-    };
-
-    window.__onBack = function () {
-      if (!document.getElementById('day-bubble').classList.contains('hidden')) { hideDayBubble(); return true; }
-      if (!document.getElementById('breath-modal').classList.contains('hidden')) { declineGate(); return true; }
-      if (!document.getElementById('restricted-modal').classList.contains('hidden')) { closeRestrictedModal(); return true; }
-      if (!document.getElementById('apps-modal').classList.contains('hidden')) { closeAppPicker(); return true; }
-      if (!document.getElementById('presets-modal').classList.contains('hidden')) { closePresetsModal(); return true; }
-      if (!document.getElementById('morning-modal').classList.contains('hidden')) { closeMorningModal(); return true; }
-      if (document.getElementById('tab-today').classList.contains('hidden')) { switchTab('today'); return true; }
-      return false;
-    };
-
-    // --- 10. PERMISSIONS ---
-    let perms = { usage: false, overlay: false, notif: false, battery: false, restricted: false };
-    let hasPromptedRestricted = false;
-
-    function refreshPermissions() {
-      if (NATIVE) {
-        const p = nbJson('getPermissions');
-        if (p) {
-          perms = p;
-          // Si l'utilisateur est sur Android 13+ et a les réglages restreints actifs, afficher le guidage au démarrage
-          if (perms.restricted && !hasPromptedRestricted) {
-            hasPromptedRestricted = true;
-            openRestrictedModal();
-          }
-        }
-      }
-      renderPermissions();
-    }
-
-    function openRestrictedModal() {
-      const modal = document.getElementById('restricted-modal');
-      if (modal) modal.classList.remove('hidden');
-    }
-
-    function closeRestrictedModal() {
-      const modal = document.getElementById('restricted-modal');
-      if (modal) modal.classList.add('hidden');
-    }
-
-    function renderPermissions() {
-      // 0. Paramètres restreints
-      const restrictedBadge = document.getElementById('perm-restricted');
-      const restrictedRow = document.getElementById('row-perm-restricted');
-      if (restrictedBadge && restrictedRow) {
-        if (!NATIVE) {
-          restrictedBadge.textContent = 'App Android';
-          restrictedBadge.style.cssText = 'font-size:10px;padding:2px 8px;border-radius:9999px;background:var(--cs-badge-bg);color:var(--cs-text-dim);border:1px solid var(--cs-badge-border);font-family:JetBrains Mono,monospace';
-        } else if (perms.restricted) {
-          restrictedBadge.textContent = 'À débloquer (3 points ⋮)';
-          restrictedBadge.style.cssText = 'font-size:10px;padding:2px 8px;border-radius:9999px;background:var(--cs-danger-bg);color:var(--cs-danger-text);border:1px solid var(--cs-danger-border);font-family:JetBrains Mono,monospace';
-        } else {
-          restrictedBadge.textContent = 'Autorisé';
-          restrictedBadge.style.cssText = 'font-size:10px;padding:2px 8px;border-radius:9999px;background:var(--cs-success-bg);color:var(--cs-success-text);border:1px solid var(--cs-success-border);font-family:JetBrains Mono,monospace';
-        }
-      }
-
-      ['usage', 'overlay', 'notif', 'battery'].forEach(k => {
-        const badge = document.getElementById('perm-' + k);
-        if (!badge) return;
-        const ok = !!perms[k];
-        badge.textContent = !NATIVE ? 'App Android' : ok ? 'Activé' : 'À activer';
-        badge.style.cssText = !NATIVE
-          ? 'font-size:10px;padding:2px 8px;border-radius:9999px;background:var(--cs-badge-bg);color:var(--cs-text-dim);border:1px solid var(--cs-badge-border);font-family:JetBrains Mono,monospace'
-          : ok
-          ? 'font-size:10px;padding:2px 8px;border-radius:9999px;background:var(--cs-success-bg);color:var(--cs-success-text);border:1px solid var(--cs-success-border);font-family:JetBrains Mono,monospace'
-          : 'font-size:10px;padding:2px 8px;border-radius:9999px;background:var(--cs-danger-bg);color:var(--cs-danger-text);border:1px solid var(--cs-danger-border);font-family:JetBrains Mono,monospace';
-      });
-      const critical = NATIVE && (!(perms.usage && perms.overlay) || perms.restricted);
-      const dot = document.getElementById('settings-dot');
-      if (dot) dot.style.background = critical ? 'var(--cs-warn)' : 'var(--cs-success)';
-      const warn = document.getElementById('shield-warning');
-      if (warn) warn.classList.toggle('hidden', !critical);
-    }
-
-    function openAndroidSettings(type) {
-      if (!NATIVE) { toast("Disponible uniquement dans l'app Android"); return; }
-      nb('openSettings', type);
-    }
-
-    function requestAppNotifications() {
-      if (NATIVE) { nb('requestNotifications'); return; }
-      if ('Notification' in window) {
-        Notification.requestPermission().then(perm => {
-          if (perm === 'granted') toast('Notifications autorisées');
-        });
-      }
-    }
-
-    // Temps d'écran RÉEL
-    function syncAndroidUsageStats() {
-      const status = document.getElementById('screentime-status');
-      if (!NATIVE) {
-        status.textContent = "Mode navigateur : temps d'écran simulé. Installe l'app Android pour la mesure réelle.";
-        return;
-      }
-      const p = nbJson('getPermissions');
-      if (p) { perms = p; renderPermissions(); }
-      if (!perms.usage) {
-        status.innerHTML = '⚠️ Accès aux données d\'utilisation requis — <span class="underline cs-text-accent" style="cursor:pointer" onclick="openAndroidSettings(\'usage\')">activer</span>';
-        return;
-      }
-      const u = nbJson('getUsage');
-      if (!u) return;
-      const rec = getDayRec();
-      rec.screenTimeHours = Number((u.totalMin / 60).toFixed(2));
-      state.shieldApps.forEach(a => { if (a.pkg) a.usedMins = (u.perApp && u.perApp[a.pkg]) || 0; });
-      saveState(); renderToday();
-      if (!document.getElementById('tab-shield').classList.contains('hidden')) renderShieldApps();
-      if (!document.getElementById('tab-grids').classList.contains('hidden')) renderGrids();
-      status.textContent = 'Mesuré par Android • mis à jour à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    }
-
-    let lastNotifKey = '';
-    function checkAutoNotifications(now) {
-      if (NATIVE) return;
-      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const key = getDateKey(now) + hhmm;
-      if (key === lastNotifKey) return;
-      if (!('Notification' in window) || Notification.permission !== 'granted') return;
-
-      const curfewTime = sleepSettings.curfewTime || '22:00';
-      const morningTime = sleepSettings.morningTime || '08:00';
-
-      if (hhmm === curfewTime && sleepSettings.notifCurfew !== false) {
-        lastNotifKey = key;
-        const [h, m] = curfewTime.split(':');
-        new Notification(`🌙 ${h}h${m} — Couvre-feu Digital`, { body: 'Pose ton téléphone, passe en mode nuit et prends ton livre avant de dormir.' });
-      } else if (hhmm === morningTime && sleepSettings.notifMorning !== false) {
-        lastNotifKey = key;
-        const [h, m] = morningTime.split(':');
-        new Notification(`☀️ ${h}h${m} — Bilan du Matin`, { body: "Note ton sommeil et valide ta journée d'hier." });
-      }
-    }
-
-    // --- 11. MODALES PRESETS & BILAN MATIN ---
-    function openPresetsModal() {
-      document.getElementById('presets-modal').classList.remove('hidden');
-      const hBox = document.getElementById('modal-habits-list');
-      const dBox = document.getElementById('modal-detox-list');
-      hBox.innerHTML = ''; dBox.innerHTML = '';
-
-      PRESET_HABITS.forEach(p => {
-        const active = state.habits.some(h => h.id === p.id);
-        hBox.innerHTML += `
-          <div onclick="togglePresetHabit('${p.id}')" class="p-3 rounded-2xl flex items-center justify-between cursor-pointer" style="background:${active ? 'var(--cs-success-bg)' : 'var(--cs-input-bg)'};border:1px solid ${active ? 'var(--cs-success-border)' : 'var(--cs-input-border)'}">
-            <div><p class="text-xs font-bold" style="color:var(--cs-text)">${p.name}</p><p class="text-[10px] cs-text-dim">${p.target}</p></div>
-            <span class="text-xs font-bold px-2 py-1 rounded-lg" style="background:${active ? 'var(--cs-success)' : 'var(--cs-badge-bg)'};color:${active ? '#ffffff' : 'var(--cs-accent-light)'}">${active ? 'Activé' : 'Activer'}</span>
-          </div>
-        `;
-      });
-
-      PRESET_DETOX.forEach(p => {
-        const active = state.detox.some(d => d.id === p.id);
-        dBox.innerHTML += `
-          <div onclick="togglePresetDetox('${p.id}')" class="p-3 rounded-2xl flex items-center justify-between cursor-pointer" style="background:${active ? 'var(--cs-danger-bg)' : 'var(--cs-input-bg)'};border:1px solid ${active ? 'var(--cs-danger-border)' : 'var(--cs-input-border)'}">
-            <div><p class="text-xs font-bold" style="color:var(--cs-text)">${p.name}</p><p class="text-[10px] cs-text-dim">${p.type === 'abstinence' ? 'Compteur 0j' : 'Limite ' + p.limitHours + 'h'}</p></div>
-            <span class="text-xs font-bold px-2 py-1 rounded-lg" style="background:${active ? 'var(--cs-danger)' : 'var(--cs-badge-bg)'};color:${active ? '#ffffff' : 'var(--cs-accent-light)'}">${active ? 'Activé' : 'Activer'}</span>
-          </div>
-        `;
-      });
-    }
-
-    function closePresetsModal() {
-      document.getElementById('presets-modal').classList.add('hidden');
-      renderToday(); renderGrids();
-    }
-
-    function togglePresetHabit(id) {
-      const idx = state.habits.findIndex(h => h.id === id);
-      if (idx === -1) state.habits.push(PRESET_HABITS.find(p => p.id === id));
-      else state.habits.splice(idx, 1);
-      saveState(); openPresetsModal();
-    }
-
-    function togglePresetDetox(id) {
-      const idx = state.detox.findIndex(d => d.id === id);
-      if (idx === -1) state.detox.push({ ...PRESET_DETOX.find(p => p.id === id), startedAt: Date.now() });
-      else state.detox.splice(idx, 1);
-      saveState(); openPresetsModal();
-    }
-
-    function addCustomGoal() {
-      const name = document.getElementById('custom-name').value.trim();
-      const type = document.getElementById('custom-type').value;
-      if (!name) return;
-      if (type === 'habit') state.habits.push({ id: 'ch_' + Date.now(), name, target: 'Perso', icon: 'check' });
-      else if (type === 'abstinence') state.detox.push({ id: 'cd_' + Date.now(), name, type: 'abstinence', startedAt: Date.now(), icon: 'shield-off' });
-      else state.detox.push({ id: 'cs_' + Date.now(), name, type: 'screentime', limitHours: 1.5 });
-      document.getElementById('custom-name').value = '';
-      saveState(); openPresetsModal();
-    }
-
-    function onMorningSleepChange(val) {
-      document.getElementById('morning-sleep-txt').textContent = val + ' h';
-      const hours = parseFloat(val);
-      // Cocher automatiquement le sommeil de 8h si la barre est >= 8h, décocher si < 8h
-      document.querySelectorAll('.morning-check').forEach(ch => {
-        const id = ch.getAttribute('data-id');
-        const habit = state.habits.find(h => h.id === id);
-        if (habit && (habit.id === 'hab_sleep' || habit.name.toLowerCase().includes('sommeil'))) {
-          ch.checked = hours >= 8;
-        }
-      });
-    }
-
-    function openMorningModal() {
-      document.getElementById('morning-modal').classList.remove('hidden');
-      const box = document.getElementById('morning-habits-checklist');
-      box.innerHTML = '';
-      const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
-      const yRec = getDayRec(getDateKey(yesterday));
-      const currentSleep = parseFloat(document.getElementById('morning-sleep-range').value || '8');
-
-      state.habits.forEach(h => {
-        let checked = yRec.completedHabits.includes(h.id);
-        if (h.id === 'hab_sleep' || h.name.toLowerCase().includes('sommeil')) {
-          checked = currentSleep >= 8;
-        }
-        box.innerHTML += `
-          <label class="flex items-center justify-between p-2 rounded-xl cursor-pointer" style="background:var(--cs-input-bg);border:1px solid var(--cs-input-border)">
-            <span class="text-xs" style="color:var(--cs-text)">${h.name}</span>
-            <input type="checkbox" data-id="${h.id}" ${checked ? 'checked' : ''} class="morning-check w-4 h-4" />
-          </label>
-        `;
-      });
-    }
-
-    function closeMorningModal() { document.getElementById('morning-modal').classList.add('hidden'); }
-
-    function submitMorningReview() {
-      const sleep = parseFloat(document.getElementById('morning-sleep-range').value);
-      const clean = document.getElementById('morning-clean-toggle').checked;
-      const todayRec = getDayRec();
-      todayRec.sleepHours = sleep;
-      todayRec.morningDone = true;
-
-      const sleepHabit = state.habits.find(h => h.id === 'hab_sleep' || h.name.toLowerCase().includes('sommeil'));
-      if (sleepHabit) {
-        if (sleep >= 8) {
-          if (!todayRec.completedHabits.includes(sleepHabit.id)) todayRec.completedHabits.push(sleepHabit.id);
-        } else {
-          todayRec.completedHabits = todayRec.completedHabits.filter(id => id !== sleepHabit.id);
-        }
-      }
-
-      const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
-      const yRec = getDayRec(getDateKey(yesterday));
-      yRec.completedHabits = [];
-      document.querySelectorAll('.morning-check').forEach(ch => {
-        if (ch.checked) yRec.completedHabits.push(ch.getAttribute('data-id'));
-      });
-      yRec.relapses = clean ? 0 : 1;
-      saveState(); closeMorningModal(); renderToday(); renderGrids();
-      toast('Bilan enregistré');
-    }
-
-    function exportData() {
-      const data = { app: 'CosmosShield', version: 1, exportedAt: new Date().toISOString(), storage: {} };
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key) data.storage[key] = localStorage.getItem(key);
-      }
-      const text = JSON.stringify(data);
-      if (NATIVE) { nb('copyText', text); toast('Sauvegarde copiée : colle-la dans un fichier ou une note'); }
-      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Sauvegarde copiée'));
-      else toast('Copie impossible ici');
-    }
-    function importData() {
-      const raw = document.getElementById('import-data').value.trim();
-      if (!raw) { toast('Colle d\'abord une sauvegarde'); return; }
-      let data;
-      try { data = JSON.parse(raw); } catch (e) { toast('Sauvegarde illisible (JSON invalide)'); return; }
-      if (!data || data.app !== 'CosmosShield' || !data.storage || !data.storage[STORAGE_KEY]) {
-        toast('Ce texte n\'est pas une sauvegarde CosmosShield'); return;
-      }
-      if (!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')) return;
-      Object.keys(data.storage).forEach(key => localStorage.setItem(key, data.storage[key]));
-      toast('Sauvegarde importée, rechargement…');
-      setTimeout(() => location.reload(), 600);
-    }
-    function factoryReset() {
-      if (confirm('Tout effacer et remettre à zéro ?')) {
-        localStorage.removeItem(STORAGE_KEY);
-        state = { habits: [], detox: [], history: {}, shieldApps: JSON.parse(JSON.stringify(DEFAULT_APPS)), reading: defaultReadingState() };
-        pushShieldConfig();
-        if (NATIVE) { stopActiveSession(); }
-        renderToday(); renderGrids(); renderShieldApps(); renderReading();
-        switchTab('today');
-        toast('Application réinitialisée');
-      }
-    }
-
-    // --- QUÊTE LECTURE : livres en parallèle, sessions, XP ---
-    // Chaque livre est une planète ; on peut en lire 3-4 (ou plus) en même temps,
-    // en mettre en pause ou en abandonner sans pénalité.
-    const READING_PLANETS = [
-      ['#8b5cf6', '#4c1d95'], ['#06b6d4', '#155e75'], ['#f59e0b', '#92400e'],
-      ['#ec4899', '#831843'], ['#22c55e', '#14532d'], ['#3b82f6', '#1e3a8a'],
-      ['#ef4444', '#7f1d1d'], ['#14b8a6', '#134e4a']
-    ];
-    let readingTimer = null;
-    let pendingCover = null; // couverture en cours d'édition dans la modale livre
-    let readingUidCounter = 0;
-    function readingUid(prefix) {
-      return prefix + Date.now().toString(36) + (readingUidCounter++).toString(36) +
-        Math.floor(Math.random() * 1679616).toString(36);
-    }
-
-    function defaultReadingState() {
-      return { books: [], sessions: [], activeSession: null, goalMin: 15 };
-    }
-    function ensureReadingState() {
-      if (!state.reading || typeof state.reading !== 'object') state.reading = defaultReadingState();
-      if (!Array.isArray(state.reading.books)) state.reading.books = [];
-      if (!Array.isArray(state.reading.sessions)) state.reading.sessions = [];
-      if (!state.reading.goalMin) state.reading.goalMin = 15;
-      if (state.reading.activeSession && !state.reading.books.some(b => b.id === state.reading.activeSession.bookId)) {
-        state.reading.activeSession = null;
-      }
-    }
-    // XP : 2 par minute + 5 par page, pages créditées plafonnées à un rythme
-    // plausible (3 pages/min, minimum 10) pour éviter les sessions gonflées.
-    function computeReadingXp(minutes, pages, finishedBook) {
-      const m = Math.max(0, Math.round(minutes || 0));
-      const p = Math.max(0, Math.round(pages || 0));
-      const creditedPages = Math.min(p, Math.max(10, m * 3));
-      return m * 2 + creditedPages * 5 + (finishedBook ? 100 : 0);
-    }
-    function readingLevelInfo(totalXp) {
-      let level = 1, threshold = 100;
-      while (totalXp >= threshold) { level++; threshold += level * 100; }
-      const prev = threshold - level * 100;
-      const needed = threshold - prev;
-      const current = totalXp - prev;
-      return { level, current, needed, pct: Math.min(100, Math.round(current / needed * 100)) };
-    }
-    function readingKeyOffset(key, offsetDays) {
-      const parts = key.split('-').map(Number);
-      const d = new Date(parts[0], parts[1] - 1, parts[2] + offsetDays);
-      return getDateKey(d);
-    }
-    // Série de jours avec au moins une session ; aujourd'hui pas encore lu
-    // ne casse pas la série de la veille.
-    function readingStreak(sessions, todayKey) {
-      const days = new Set(sessions.map(s => s.dateKey));
-      let cursor = days.has(todayKey) ? todayKey : readingKeyOffset(todayKey, -1);
-      let streak = 0;
-      while (days.has(cursor)) { streak++; cursor = readingKeyOffset(cursor, -1); }
-      return streak;
-    }
-    function readingTotals() {
-      ensureReadingState();
-      const todayKey = getDateKey();
-      const today = state.reading.sessions.filter(s => s.dateKey === todayKey);
-      return {
-        totalXp: state.reading.sessions.reduce((sum, s) => sum + (s.xp || 0), 0),
-        todayMin: today.reduce((sum, s) => sum + (s.minutes || 0), 0),
-        todayPages: today.reduce((sum, s) => sum + (s.pagesRead || 0), 0),
-        streak: readingStreak(state.reading.sessions, todayKey),
-        finished: state.reading.books.filter(b => b.status === 'finished').length
-      };
-    }
-    // Recadrage centré au format couverture (2:3) : rectangle source à dessiner.
-    function coverCropRect(width, height) {
-      const ratio = 2 / 3;
-      if (width / height > ratio) {
-        const w = Math.round(height * ratio);
-        return { x: Math.round((width - w) / 2), y: 0, w, h: height };
-      }
-      const h = Math.round(width / ratio);
-      return { x: 0, y: Math.round((height - h) / 2), w: width, h };
-    }
-    function renderCoverPreview() {
-      const box = document.getElementById('book-cover-preview');
-      const removeBtn = document.getElementById('book-cover-remove');
-      if (pendingCover) {
-        box.innerHTML = `<img src="${pendingCover}" alt="Couverture" class="w-full h-full object-cover" />`;
-        box.style.borderStyle = 'solid';
-        removeBtn.classList.remove('hidden');
-      } else {
-        box.innerHTML = '<i data-lucide="book-open" class="w-8 h-8"></i>';
-        box.style.borderStyle = 'dashed';
-        removeBtn.classList.add('hidden');
-        if (window.lucide) lucide.createIcons();
-      }
-    }
-    function removeCover() {
-      pendingCover = null;
-      document.getElementById('book-cover-input').value = '';
-      renderCoverPreview();
-    }
-    // Dans l'app Android, le natif lit et réduit la photo lui-même :
-    // la WebView ne peut pas lire les URI content:// du sélecteur.
-    function pickCoverPhoto(fromCamera) {
-      if (NATIVE && window.AndroidBridge.pickCover) {
-        nb(fromCamera ? 'pickCover' : 'pickCoverGallery');
-      } else document.getElementById('book-cover-input').click();
-    }
-    window.__onCoverPicked = function (dataUrl) {
-      pendingCover = dataUrl;
-      renderCoverPreview();
-      toast('Couverture ajoutée');
-    };
-    window.__onCoverError = function (detail) {
-      toast('Photo illisible' + (detail ? ' : ' + String(detail).slice(0, 120) : ', réessaie avec une autre image'));
-    };
-    // Repli navigateur web : photo recadrée 2:3, réduite à 360x540 JPEG,
-    // stockée en data URL locale (quelques dizaines de Ko par livre).
-    async function onCoverSelected(input) {
-      const file = input.files && input.files[0];
-      input.value = '';
-      if (!file) return;
-      try {
-        let bitmap;
-        if (window.createImageBitmap) {
-          bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file));
-        } else {
-          bitmap = await new Promise((resolve, reject) => {
-            const img = new Image();
-            img.onload = () => resolve(img);
-            img.onerror = reject;
-            img.src = URL.createObjectURL(file);
-          });
-        }
-        const srcW = bitmap.width, srcH = bitmap.height;
-        const crop = coverCropRect(srcW, srcH);
-        const canvas = document.createElement('canvas');
-        canvas.width = 360; canvas.height = 540;
-        canvas.getContext('2d').drawImage(bitmap, crop.x, crop.y, crop.w, crop.h, 0, 0, 360, 540);
-        if (bitmap.close) bitmap.close();
-        pendingCover = canvas.toDataURL('image/jpeg', 0.82);
-        renderCoverPreview();
-        toast('Couverture ajoutée');
-      } catch (e) {
-        console.error('Couverture illisible', e);
-        toast('Photo illisible, réessaie avec une autre image');
-      }
-    }
-    // Visuel d'un livre : sa couverture si elle existe, sinon sa planète.
-    function bookVisual(book, coverClass, orbClass) {
-      if (book.cover) {
-        return `<img src="${book.cover}" alt="Couverture de ${esc(book.title)}" class="${coverClass} rounded-lg object-cover shrink-0" style="border:1px solid var(--cs-card-border)" />`;
-      }
-      return planetOrb(book, orbClass);
-    }
-    function planetOrb(book, sizeClass) {
-      const seed = String(book.title || '') + '|' + String(book.id);
-      let h = 0; for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-      const idx = h % READING_PLANETS.length;
-      const colors = READING_PLANETS[idx];
-      return `<div class="${sizeClass} rounded-full shrink-0" title="${esc(book.title)}" style="background:radial-gradient(circle at 32% 30%, ${colors[0]}, ${colors[1]} 72%);box-shadow:inset -4px -4px 8px rgba(0,0,0,0.35)"></div>`;
-    }
-    function bookProgressPct(book) {
-      if (!book.totalPages) return null;
-      return Math.min(100, Math.round((book.currentPage || 0) / book.totalPages * 100));
-    }
-
-    function renderReading() {
-      ensureReadingState();
-      const totals = readingTotals();
-      const info = readingLevelInfo(totals.totalXp);
-      const goal = state.reading.goalMin;
-      document.getElementById('reading-level').textContent = 'Niv. ' + info.level;
-      document.getElementById('reading-xp-total').textContent = totals.totalXp;
-      document.getElementById('reading-xp-bar').style.width = info.pct + '%';
-      document.getElementById('reading-xp-next').textContent = `${info.current} / ${info.needed} XP avant le niveau ${info.level + 1}`;
-      document.getElementById('reading-streak').textContent = totals.streak + (totals.streak > 1 ? ' jours' : ' jour');
-      document.getElementById('reading-today-min').textContent = totals.todayMin + ' min';
-      document.getElementById('reading-today-detail').textContent = totals.todayPages + (totals.todayPages > 1 ? ' pages lues' : ' page lue');
-      document.getElementById('reading-goal-bar').style.width = Math.min(100, Math.round(totals.todayMin / goal * 100)) + '%';
-      document.getElementById('reading-goal-label').textContent = totals.todayMin >= goal
-        ? 'Objectif du jour atteint. La planète avance.'
-        : `Objectif : ${goal} minutes. Ouvrir le livre, c'est déjà réussir.`;
-      document.querySelectorAll('#reading-goal-btns button').forEach(btn => {
-        const active = Number(btn.getAttribute('data-goal')) === goal;
-        btn.style.background = active ? 'var(--cs-accent)' : '';
-        btn.style.color = active ? '#ffffff' : '';
-      });
-      const cardText = document.getElementById('reading-today-card-text');
-      if (cardText) {
-        cardText.textContent = totals.todayMin > 0
-          ? `${totals.todayMin} min aujourd'hui — objectif ${goal} min`
-          : `0 min aujourd'hui — ouvre un livre`;
-        document.getElementById('reading-today-card-sub').textContent =
-          `Niveau ${info.level} • ${totals.totalXp} XP • série de ${totals.streak} ${totals.streak > 1 ? 'jours' : 'jour'}`;
-      }
-      renderReadingActive();
-      renderReadingBooks();
-      renderReadingSessions();
-      if (window.lucide) lucide.createIcons();
-    }
-
-    function renderReadingActive() {
-      const active = state.reading.activeSession;
-      const card = document.getElementById('reading-active-card');
-      if (!active) { card.classList.add('hidden'); stopReadingTimer(); return; }
-      const book = state.reading.books.find(b => b.id === active.bookId);
-      card.classList.remove('hidden');
-      document.getElementById('reading-active-title').textContent = book ? book.title : 'Livre';
-      document.getElementById('reading-active-visual').innerHTML = book ? bookVisual(book, 'w-10 h-14', 'w-10 h-10') : '';
-      document.getElementById('reading-active-sub').textContent =
-        `Page de départ : ${active.startPage}` + (active.pausedAt ? ' • en pause' : '');
-      document.getElementById('reading-pause-label').textContent = active.pausedAt ? 'Reprendre' : 'Pause';
-      updateReadingElapsed();
-      startReadingTimer();
-    }
-    function readingElapsedSec() {
-      const active = state.reading.activeSession;
-      if (!active) return 0;
-      const end = active.pausedAt || Date.now();
-      return Math.max(0, Math.floor((active.accumulatedSec || 0) + (end - active.startedAt) / 1000));
-    }
-    function formatElapsed(sec) {
-      const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
-      const mm = String(m).padStart(2, '0'), ss = String(s).padStart(2, '0');
-      return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-    }
-    function updateReadingElapsed() {
-      const el = document.getElementById('reading-active-elapsed');
-      if (el) el.textContent = formatElapsed(readingElapsedSec());
-    }
-    function startReadingTimer() {
-      if (readingTimer) return;
-      readingTimer = setInterval(updateReadingElapsed, 1000);
-    }
-    function stopReadingTimer() {
-      if (readingTimer) { clearInterval(readingTimer); readingTimer = null; }
-    }
-
-    function renderReadingBooks() {
-      const shelf = state.reading.books.filter(b => b.status === 'reading' || b.status === 'paused');
-      const done = state.reading.books.filter(b => b.status === 'finished' || b.status === 'abandoned');
-      const finished = state.reading.books.filter(b => b.status === 'finished');
-      document.getElementById('reading-empty').classList.toggle('hidden', state.reading.books.length > 0);
-      const activeId = state.reading.activeSession ? state.reading.activeSession.bookId : null;
-      document.getElementById('reading-books').innerHTML = shelf.map(book => {
-        const pct = bookProgressPct(book);
-        const paused = book.status === 'paused';
-        return `
-        <div class="cs-card rounded-2xl p-3.5 space-y-2.5" style="${paused ? 'opacity:0.65' : ''}">
-          <div class="flex items-center gap-3">
-            ${bookVisual(book, 'w-12 h-16', 'w-10 h-10')}
-            <div class="min-w-0 flex-1">
-              <p class="text-sm font-bold truncate" style="color:var(--cs-text)">${esc(book.title)}</p>
-              <p class="text-[11px] cs-text-dim truncate">${book.author ? esc(book.author) + ' • ' : ''}page ${book.currentPage || 0}${book.totalPages ? ' / ' + book.totalPages : ''}${pct !== null ? ' • ' + pct + ' %' : ''}${paused ? ' • en pause' : ''}</p>
-            </div>
-            ${activeId === book.id
-              ? '<span class="text-[10px] font-bold px-2 py-1 rounded-full cs-badge shrink-0">EN COURS</span>'
-              : `<button onclick="startReadingSession('${book.id}')" ${paused ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl cs-btn-primary text-xs font-bold shrink-0 active:scale-95" style="${paused ? 'opacity:0.4' : ''}">Lire</button>`}
-          </div>
-          ${pct !== null ? `<div class="w-full h-1.5 rounded-full overflow-hidden" style="background:var(--cs-grid-empty)"><div class="h-full" style="width:${pct}%;background:linear-gradient(to right, var(--cs-accent), var(--cs-accent2))"></div></div>` : ''}
-          <div class="flex flex-wrap gap-1.5 text-[10px] font-semibold">
-            <button onclick="openBookModal('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i>Éditer</button>
-            <button onclick="toggleBookPaused('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="${paused ? 'play' : 'pause'}" class="w-3 h-3"></i>${paused ? 'Reprendre' : 'Pause'}</button>
-            <button onclick="finishBook('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i>Terminé</button>
-            <button onclick="abandonBook('${book.id}')" class="px-2 py-1.5 rounded-lg cs-btn-subtle flex items-center gap-1"><i data-lucide="archive" class="w-3 h-3"></i>Abandonner</button>
-            <button onclick="deleteBook('${book.id}')" class="px-2 py-1.5 rounded-lg cs-bg-danger ml-auto" style="color:var(--cs-danger-text)"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
-          </div>
-        </div>`;
-      }).join('');
-      document.getElementById('reading-finished-count').textContent =
-        finished.length + (finished.length > 1 ? ' livres terminés' : ' livre terminé');
-      document.getElementById('reading-constellation').innerHTML = finished.length
-        ? finished.map(book => bookVisual(book, 'w-10 h-14', 'w-7 h-7')).join('')
-        : '<p class="text-[11px] cs-text-dim">Termine un premier livre pour allumer ta constellation.</p>';
-      document.getElementById('reading-shelf-done').innerHTML = done.map(book => `
-        <div class="flex items-center gap-2.5 py-1">
-          ${bookVisual(book, 'w-5 h-7', 'w-5 h-5')}
-          <p class="text-xs flex-1 truncate" style="color:var(--cs-text)">${esc(book.title)}</p>
-          <span class="text-[10px] font-bold cs-text-dim">${book.status === 'finished' ? 'TERMINÉ' : 'ABANDONNÉ'}</span>
-          <button onclick="reactivateBook('${book.id}')" class="text-[10px] font-semibold cs-text-accent">Reprendre</button>
-          <button onclick="deleteBook('${book.id}')" class="cs-text-dim"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-        </div>`).join('');
-    }
-
-    function renderReadingSessions() {
-      const recent = [...state.reading.sessions].sort((a, b) => b.endedAt - a.endedAt).slice(0, 8);
-      document.getElementById('reading-sessions').innerHTML = recent.length ? recent.map(s => {
-        const book = state.reading.books.find(b => b.id === s.bookId);
-        const date = new Date(s.endedAt).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
-        return `
-        <div class="cs-card rounded-2xl px-3.5 py-2.5 flex items-center gap-3">
-          ${book ? bookVisual(book, 'w-6 h-9', 'w-6 h-6') : ''}
-          <div class="min-w-0 flex-1">
-            <p class="text-xs font-bold truncate" style="color:var(--cs-text)">${book ? esc(book.title) : 'Livre supprimé'}</p>
-            <p class="text-[10px] cs-text-dim capitalize">${date} • ${s.minutes} min • ${s.pagesRead} ${s.pagesRead > 1 ? 'pages' : 'page'}</p>
-          </div>
-          <span class="text-xs font-extrabold cs-text-accent shrink-0">+${s.xp} XP</span>
-          <button onclick="deleteReadingSession('${s.id}')" class="cs-text-dim shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-        </div>`;
-      }).join('') : '<p class="text-[11px] cs-text-dim">Aucune session pour le moment. La première est la plus importante.</p>';
-    }
-
-    function setReadingGoal(min) {
-      ensureReadingState();
-      state.reading.goalMin = min;
-      saveState(); renderReading();
-    }
-    function openBookModal(bookId) {
-      ensureReadingState();
-      const book = bookId ? state.reading.books.find(b => b.id === bookId) : null;
-      document.getElementById('book-modal-title').textContent = book ? 'Éditer le livre' : 'Ajouter un livre';
-      document.getElementById('book-edit-id').value = book ? book.id : '';
-      document.getElementById('book-title').value = book ? book.title : '';
-      document.getElementById('book-author').value = book ? (book.author || '') : '';
-      document.getElementById('book-total').value = book && book.totalPages ? book.totalPages : '';
-      document.getElementById('book-current').value = book ? (book.currentPage || 0) : 0;
-      pendingCover = book ? (book.cover || null) : null;
-      renderCoverPreview();
-      document.getElementById('book-modal').classList.remove('hidden');
-      if (window.lucide) lucide.createIcons();
-    }
-    function closeBookModal() { document.getElementById('book-modal').classList.add('hidden'); }
-    function saveBook() {
-      ensureReadingState();
-      const title = document.getElementById('book-title').value.trim();
-      if (!title) { toast('Donne un titre au livre'); return; }
-      const total = Math.max(0, parseInt(document.getElementById('book-total').value, 10) || 0);
-      let current = Math.max(0, parseInt(document.getElementById('book-current').value, 10) || 0);
-      if (total > 0) current = Math.min(current, total);
-      const editId = document.getElementById('book-edit-id').value;
-      if (editId) {
-        const book = state.reading.books.find(b => b.id === editId);
-        if (book) {
-          book.title = title;
-          book.author = document.getElementById('book-author').value.trim();
-          book.totalPages = total;
-          book.currentPage = current;
-          book.cover = pendingCover;
-          if (book.status === 'finished' && total > 0 && current < total) book.status = 'reading';
-        }
-      } else {
-        state.reading.books.push({
-          id: readingUid('book_'),
-          title, author: document.getElementById('book-author').value.trim(),
-          totalPages: total, currentPage: current, status: 'reading', addedAt: Date.now(), cover: pendingCover
-        });
-      }
-      saveState(); closeBookModal(); renderReading();
-      toast(editId ? 'Livre mis à jour' : 'Planète ajoutée à ton système');
-    }
-    function toggleBookPaused(bookId) {
-      const book = state.reading.books.find(b => b.id === bookId);
-      if (!book) return;
-      book.status = book.status === 'paused' ? 'reading' : 'paused';
-      saveState(); renderReading();
-    }
-    function finishBook(bookId) {
-      const book = state.reading.books.find(b => b.id === bookId);
-      if (!book) return;
-      if (book.totalPages) book.currentPage = book.totalPages;
-      book.status = 'finished';
-      saveState(); renderReading();
-      toast('Livre terminé — une étoile de plus dans ta constellation');
-    }
-    function abandonBook(bookId) {
-      const book = state.reading.books.find(b => b.id === bookId);
-      if (!book) return;
-      book.status = 'abandoned';
-      saveState(); renderReading();
-      toast('Livre abandonné, sans pénalité. Le suivant t\'attend.');
-    }
-    function reactivateBook(bookId) {
-      const book = state.reading.books.find(b => b.id === bookId);
-      if (!book) return;
-      book.status = 'reading';
-      saveState(); renderReading();
-    }
-    function deleteBook(bookId) {
-      const book = state.reading.books.find(b => b.id === bookId);
-      if (!book) return;
-      if (!confirm(`Supprimer « ${book.title} » ? Ses sessions et leur XP restent comptées.`)) return;
-      if (state.reading.activeSession && state.reading.activeSession.bookId === bookId) state.reading.activeSession = null;
-      state.reading.books = state.reading.books.filter(b => b.id !== bookId);
-      saveState(); renderReading();
-    }
-
-    function startReadingSession(bookId) {
-      ensureReadingState();
-      if (state.reading.activeSession) { toast('Une session est déjà en cours'); switchTab('reading'); return; }
-      const book = state.reading.books.find(b => b.id === bookId);
-      if (!book || book.status !== 'reading') return;
-      state.reading.activeSession = {
-        bookId, startedAt: Date.now(), accumulatedSec: 0,
-        pausedAt: null, startPage: book.currentPage || 0
-      };
-      saveState(); renderReading();
-      toast('Bonne lecture. Le minuteur tourne, pose le téléphone.');
-    }
-    function toggleReadingPause() {
-      const active = state.reading.activeSession;
-      if (!active) return;
-      if (active.pausedAt) {
-        active.startedAt = Date.now();
-        active.pausedAt = null;
-      } else {
-        active.accumulatedSec = readingElapsedSec();
-        active.pausedAt = Date.now();
-      }
-      saveState(); renderReadingActive();
-      if (window.lucide) lucide.createIcons();
-    }
-    function cancelReadingSession() {
-      if (!confirm('Annuler la session en cours sans l\'enregistrer ?')) return;
-      state.reading.activeSession = null;
-      saveState(); renderReading();
-    }
-    function openFinishReadingModal() {
-      const active = state.reading.activeSession;
-      if (!active) return;
-      const book = state.reading.books.find(b => b.id === active.bookId);
-      document.getElementById('finish-reading-book').textContent =
-        (book ? book.title : 'Livre') + ` — départ page ${active.startPage}`;
-      document.getElementById('finish-end-page').value = book ? (book.currentPage || 0) : active.startPage;
-      document.getElementById('finish-minutes').value = Math.max(1, Math.round(readingElapsedSec() / 60));
-      updateFinishXpPreview();
-      document.getElementById('finish-reading-modal').classList.remove('hidden');
-      if (window.lucide) lucide.createIcons();
-    }
-    function closeFinishReadingModal() { document.getElementById('finish-reading-modal').classList.add('hidden'); }
-    function updateFinishXpPreview() {
-      const active = state.reading.activeSession;
-      if (!active) return;
-      const book = state.reading.books.find(b => b.id === active.bookId);
-      const endPage = Math.max(0, parseInt(document.getElementById('finish-end-page').value, 10) || 0);
-      const minutes = Math.max(1, parseInt(document.getElementById('finish-minutes').value, 10) || 1);
-      const pages = Math.max(0, endPage - active.startPage);
-      const finished = !!(book && book.totalPages && endPage >= book.totalPages);
-      document.getElementById('finish-xp-preview').textContent =
-        `${pages} ${pages > 1 ? 'pages' : 'page'} • +${computeReadingXp(minutes, pages, finished)} XP` + (finished ? ' (livre terminé !)' : '');
-    }
-    function recordReadingSession(book, minutes, pagesRead, endPage) {
-      const finished = !!(book.totalPages && endPage >= book.totalPages);
-      const beforeLevel = readingLevelInfo(readingTotals().totalXp).level;
-      const xp = computeReadingXp(minutes, pagesRead, finished);
-      book.currentPage = book.totalPages ? Math.min(endPage, book.totalPages) : endPage;
-      if (finished) book.status = 'finished';
-      state.reading.sessions.push({
-        id: readingUid('sess_'), bookId: book.id,
-        dateKey: getDateKey(), endedAt: Date.now(),
-        minutes, pagesRead, xp
-      });
-      // Une vraie session coche l'habitude lecture du jour, si elle existe.
-      if (minutes >= 10) {
-        const habit = state.habits.find(h => h.id === 'hab_book' || h.name.toLowerCase().includes('lecture'));
-        if (habit) {
-          const rec = getDayRec();
-          if (!rec.completedHabits.includes(habit.id)) rec.completedHabits.push(habit.id);
-        }
-      }
-      saveState(); renderReading(); renderToday();
-      const afterLevel = readingLevelInfo(readingTotals().totalXp).level;
-      toast(afterLevel > beforeLevel
-        ? `Niveau ${afterLevel} atteint ! +${xp} XP`
-        : `Session enregistrée : +${xp} XP`);
-    }
-    function saveFinishedReadingSession() {
-      const active = state.reading.activeSession;
-      if (!active) { closeFinishReadingModal(); return; }
-      const book = state.reading.books.find(b => b.id === active.bookId);
-      const endPage = Math.max(0, parseInt(document.getElementById('finish-end-page').value, 10) || 0);
-      const minutes = Math.max(1, parseInt(document.getElementById('finish-minutes').value, 10) || 1);
-      const pages = Math.max(0, endPage - active.startPage);
-      state.reading.activeSession = null;
-      closeFinishReadingModal();
-      if (book) recordReadingSession(book, minutes, pages, endPage);
-      else { saveState(); renderReading(); }
-    }
-    function openManualSessionModal() {
-      ensureReadingState();
-      const shelf = state.reading.books.filter(b => b.status === 'reading' || b.status === 'paused');
-      if (!shelf.length) { toast('Ajoute d\'abord un livre à ton étagère'); openBookModal(); return; }
-      document.getElementById('manual-book').innerHTML =
-        shelf.map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join('');
-      document.getElementById('manual-minutes').value = '';
-      document.getElementById('manual-pages').value = '';
-      document.getElementById('manual-session-modal').classList.remove('hidden');
-      if (window.lucide) lucide.createIcons();
-    }
-    function closeManualSessionModal() { document.getElementById('manual-session-modal').classList.add('hidden'); }
-    function saveManualSession() {
-      const book = state.reading.books.find(b => b.id === document.getElementById('manual-book').value);
-      const minutes = Math.max(1, parseInt(document.getElementById('manual-minutes').value, 10) || 0);
-      const pages = Math.max(0, parseInt(document.getElementById('manual-pages').value, 10) || 0);
-      if (!book || !minutes) { toast('Indique au moins les minutes lues'); return; }
-      closeManualSessionModal();
-      recordReadingSession(book, minutes, pages, (book.currentPage || 0) + pages);
-    }
-    function deleteReadingSession(sessionId) {
-      const session = state.reading.sessions.find(s => s.id === sessionId);
-      if (!session) return;
-      if (!confirm('Supprimer cette session ? Son XP sera retiré.')) return;
-      const book = state.reading.books.find(b => b.id === session.bookId);
-      if (book) {
-        book.currentPage = Math.max(0, (book.currentPage || 0) - (session.pagesRead || 0));
-        if (book.status === 'finished' && book.totalPages && book.currentPage < book.totalPages) book.status = 'reading';
-      }
-      state.reading.sessions = state.reading.sessions.filter(s => s.id !== sessionId);
-      saveState(); renderReading();
-    }
-
-    function switchTab(tab) {
-      hideDayBubble();
-      ['today', 'grids', 'reading', 'shield', 'settings'].forEach(t => {
-        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
-        const btn = document.getElementById(`nav-${t}`);
-        btn.className = 'flex flex-col items-center gap-1 py-1 px-2 rounded-xl transition ' +
-          (t === tab ? 'font-semibold cs-text-accent' : 'font-medium cs-text-dim');
-      });
-      if (tab === 'grids') renderGrids();
-      if (tab === 'reading') renderReading();
-      if (tab === 'shield') { if (NATIVE) loadInstalledApps(); renderShieldApps(); }
-      if (tab === 'settings') { refreshPermissions(); loadNotifSettings(); }
-      lucide.createIcons();
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      initTheme();
-      document.getElementById('add-app-web').classList.toggle('hidden', NATIVE);
-      document.getElementById('add-app-native').classList.toggle('hidden', !NATIVE);
-      if (NATIVE) { loadInstalledApps(); pushShieldConfig(); }
-      updateClock(); setInterval(updateClock, 1000);
-      renderToday(); renderGrids(); renderShieldApps(); renderReading();
-      refreshPermissions(); syncAndroidUsageStats(); refreshSession();
-      window.__nativeIntent();
-      setInterval(() => { if (NATIVE && !document.hidden) syncAndroidUsageStats(); }, 30000);
-      lucide.createIcons();
-    });
+  <script>/*__APP_SCRIPT__*/
   </script>
 </body>
 </html>

@@ -3,7 +3,13 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert';
 
-const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+// Page livrée (script recomposé depuis web/src/ par build.mjs, phase 4).
+let html;
+try {
+  html = readFileSync(new URL('../app/src/main/assets/www/index.html', import.meta.url), 'utf8');
+} catch {
+  html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+}
 
 // Le script principal doit au moins être syntaxiquement valide.
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];

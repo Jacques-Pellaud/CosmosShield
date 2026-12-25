@@ -5,15 +5,15 @@ plugins {
 
 android {
     namespace = "com.cosmos.shield"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.cosmos.shield"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         // Numéro de build GitHub Actions : chaque APK est une vraie mise à jour.
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "1.0"
+        versionName = "1.1"
     }
 
     signingConfigs {
@@ -34,7 +34,14 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Phase 1 : R8 + shrink resources (règles de garde dans
+            // proguard-rules.pro pour le pont JS et le manifeste).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             signingConfig = if (file("../keystore.p12").exists()) {
                 signingConfigs.getByName("release")
             } else {
@@ -55,5 +62,8 @@ android {
     }
 }
 
-// Aucune dépendance externe : tout repose sur l'API Android native.
-dependencies { }
+dependencies {
+    // Phase 3 : ComponentActivity (Activity Result API, OnBackPressedDispatcher).
+    // Seule dépendance, le reste repose sur l'API Android native.
+    implementation("androidx.activity:activity:1.10.1")
+}

@@ -2,7 +2,6 @@ package com.cosmos.shield
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ContentValues
@@ -34,14 +33,18 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.URLConnection
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_GATE = "gate_pkg"
         const val EXTRA_OPEN = "open"
-        private const val REQ_NOTIF = 7
         private const val REQ_FILE = 8
         private const val REQ_COVER = 9
+        private const val REQ_EXPORT = 10
+        private const val REQ_IMPORT = 11
         private const val HOST = "appassets.androidplatform.net"
     }
 
@@ -51,6 +54,28 @@ class MainActivity : Activity() {
     private var pendingCameraUri: Uri? = null
     private var pendingCameraFile: File? = null
     private var pendingCameraMediaStore = false
+    private var pendingExportText: String? = null
+
+    private val coverLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { r -> handleResult(REQ_COVER, r.resultCode, r.data) }
+    private val fileLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { r -> handleResult(REQ_FILE, r.resultCode, r.data) }
+    private val exportLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { r -> handleResult(REQ_EXPORT, r.resultCode, r.data) }
+    private val importLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { r -> handleResult(REQ_IMPORT, r.resultCode, r.data) }
+    private val notifPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        Reminders.scheduleAll(this)
+        if (::web.isInitialized) {
+            web.evaluateJavascript("window.__onNativeResume && window.__onNativeResume()", null)
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,14 +96,32 @@ class MainActivity : Activity() {
                 domStorageEnabled = true       // localStorage : sauvegarde des données de l'app
                 allowFileAccess = false
                 allowContentAccess = false
-                textZoom = 100
-                setSupportZoom(false)
+                // Pas de textZoom forcé : taille de police système respectée (phase 4).
+                setSupportZoom(true)
+                builtInZoomControls = false
             }
             webViewClient = AssetClient()
             webChromeClient = DialogChromeClient()
             addJavascriptInterface(bridge, "AndroidBridge")
         }
+        // Edge-to-edge (imposé dès targetSdk 35) : la WebView reste sous
+        // les barres système grâce au padding des insets.
+        if (Build.VERSION.SDK_INT >= 30) {
+            web.setOnApplyWindowInsetsListener { v, insets ->
+                val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars())
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets
+            }
+        }
         setContentView(web)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                web.evaluateJavascript("(function(){return window.__onBack ? window.__onBack() : false})()") { r ->
+                    if (r != "true") moveTaskToBack(true)
+                }
+            }
+        })
 
         if (savedInstanceState == null) readIntent(intent)
         web.loadUrl("https://$HOST/index.html")
@@ -103,21 +146,13 @@ class MainActivity : Activity() {
         web.evaluateJavascript("window.__onNativeResume && window.__onNativeResume()", null)
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        web.evaluateJavascript("(function(){return window.__onBack ? window.__onBack() : false})()") { r ->
-            if (r != "true") moveTaskToBack(true)
-        }
-    }
 
     override fun onDestroy() {
         web.destroy()
         super.onDestroy()
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
+    private fun handleResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == REQ_COVER) {
             val picked = data?.data
             val cameraFile = pendingCameraFile
@@ -153,6 +188,46 @@ class MainActivity : Activity() {
                 }
                 web.evaluateJavascript(
                     "window.__onCoverError && window.__onCoverError('$detail')", null
+                )
+            }
+            return
+        }
+        if (requestCode == REQ_EXPORT) {
+            val text = pendingExportText
+            pendingExportText = null
+            var ok = false
+            if (resultCode == RESULT_OK && data?.data != null && text != null) {
+                ok = try {
+                    contentResolver.openOutputStream(data.data!!)?.use {
+                        it.write(text.toByteArray(Charsets.UTF_8))
+                    }
+                    true
+                } catch (e: Exception) { false }
+            }
+            web.evaluateJavascript(
+                "window.__onExportDone && window.__onExportDone($ok)", null
+            )
+            return
+        }
+        if (requestCode == REQ_IMPORT) {
+            var text: String? = null
+            if (resultCode == RESULT_OK && data?.data != null) {
+                text = try {
+                    contentResolver.openInputStream(data.data!!)?.use { input ->
+                        val bytes = input.readBytes()
+                        if (bytes.size > 20 * 1024 * 1024) null
+                        else String(bytes, Charsets.UTF_8)
+                    }
+                } catch (e: Exception) { null }
+            }
+            if (text != null) {
+                val quoted = org.json.JSONObject.quote(text)
+                web.evaluateJavascript(
+                    "window.__onImportFile && window.__onImportFile($quoted)", null
+                )
+            } else {
+                web.evaluateJavascript(
+                    "window.__onImportFile && window.__onImportFile(null)", null
                 )
             }
             return
@@ -196,7 +271,7 @@ class MainActivity : Activity() {
             return
         }
         try {
-            startActivityForResult(intent, REQ_COVER)
+            coverLauncher.launch(intent)
         } catch (e: Exception) {
             pendingCameraUri = null
             pendingCameraFile = null
@@ -356,6 +431,36 @@ class MainActivity : Activity() {
         return intent
     }
 
+    /** Export par fichier via le sélecteur système (CreateDocument). */
+    fun exportToFile(name: String, text: String) {
+        pendingExportText = text
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, name)
+        }
+        try {
+            exportLauncher.launch(intent)
+        } catch (e: Exception) {
+            pendingExportText = null
+            web.evaluateJavascript("window.__onExportDone && window.__onExportDone(false)", null)
+        }
+    }
+
+    /** Import par fichier via le sélecteur système (OpenDocument). */
+    fun importFromFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain"))
+        }
+        try {
+            importLauncher.launch(intent)
+        } catch (e: Exception) {
+            web.evaluateJavascript("window.__onImportFile && window.__onImportFile(null)", null)
+        }
+    }
+
     /** Appelé par le pont (thread UI). */
     fun requestNotifications() {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -363,7 +468,7 @@ class MainActivity : Activity() {
             !Prefs.notifAsked(this)
         ) {
             Prefs.setNotifAsked(this)
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             startActivity(
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -372,13 +477,6 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_NOTIF) {
-            Reminders.scheduleAll(this)
-            web.evaluateJavascript("window.__onNativeResume && window.__onNativeResume()", null)
-        }
-    }
 
     /** Sert les fichiers de assets/www sous https://appassets.androidplatform.net/ (origine stable → localStorage persistant). */
     private inner class AssetClient : WebViewClient() {
@@ -387,6 +485,20 @@ class MainActivity : Activity() {
             if (url.host != HOST) return empty(403, "Forbidden")   // aucun accès réseau externe
             var path = (url.path ?: "/").removePrefix("/")
             if (path.isEmpty()) path = "index.html"
+            // Couvertures en fichiers internes : /covers/<bookId>.jpg
+            if (path.startsWith("covers/")) {
+                val id = path.removePrefix("covers/").removeSuffix(".jpg")
+                val file = Covers.fileFor(this@MainActivity, id)
+                return if (file != null && file.exists() && file.length() > 0) {
+                    WebResourceResponse(
+                        "image/jpeg", null, 200, "OK",
+                        mapOf("Cache-Control" to "no-cache"),
+                        file.inputStream()
+                    )
+                } else {
+                    empty(404, "Not Found")
+                }
+            }
             return try {
                 val stream = assets.open("www/$path")
                 val mime = mimeOf(path)
@@ -440,7 +552,7 @@ class MainActivity : Activity() {
             val chooser = Intent.createChooser(gallery, "Photo de couverture")
             cameraIntent()?.let { chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(it)) }
             return try {
-                startActivityForResult(chooser, REQ_FILE)
+                fileLauncher.launch(chooser)
                 true
             } catch (e: Exception) {
                 fileChooserCallback = null
