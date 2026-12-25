@@ -592,7 +592,7 @@
             <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <h3 class="text-xs font-extrabold uppercase tracking-wider" style="color:var(--cs-warn-text)">Bilan du Matin</h3>
-                <span class="text-[9px] font-bold px-1.5 py-0.2 rounded-full cs-badge" style="color:var(--cs-warn-text);border-color:rgba(245,158,11,0.35)">À REMPLIR</span>
+                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full cs-badge" style="color:var(--cs-warn-text);border-color:rgba(245,158,11,0.35)">À REMPLIR</span>
               </div>
               <p class="text-xs font-semibold truncate" style="color:var(--cs-text)">Sommeil &amp; habitudes de la veille</p>
             </div>
@@ -646,7 +646,7 @@
             <h2 class="text-base font-bold" style="color:var(--cs-text)">Tout est à zéro — Prêt à démarrer</h2>
             <p class="text-xs cs-text-sub leading-relaxed">Aucune habitude ni traqueur d'addiction n'est activé. Active tes presets ou crée tes propres objectifs.</p>
           </div>
-          <button onclick="openPresetsModal()" class="w-full py-3 rounded-xl cs-btn-primary font-semibold text-sm shadow-lg active:scale-98 flex items-center justify-center gap-2">
+          <button onclick="openPresetsModal()" class="w-full py-3 rounded-xl cs-btn-primary font-semibold text-sm shadow-lg active:scale-95 flex items-center justify-center gap-2">
             <i data-lucide="plus-circle" class="w-4 h-4"></i> Activer des Presets ou Custom
           </button>
         </div>
@@ -811,7 +811,7 @@
               <h3 class="text-base font-bold" style="color:var(--cs-text)">Ton étagère est vide</h3>
               <p class="text-xs cs-text-sub leading-relaxed">Ajoute les livres que tu lis en ce moment — plusieurs en parallèle, c'est prévu. Ensuite, une session de 15 minutes suffit pour lancer la quête.</p>
             </div>
-            <button onclick="openBookModal()" class="w-full py-3 rounded-xl cs-btn-primary font-semibold text-sm shadow-lg active:scale-98 flex items-center justify-center gap-2">
+            <button onclick="openBookModal()" class="w-full py-3 rounded-xl cs-btn-primary font-semibold text-sm shadow-lg active:scale-95 flex items-center justify-center gap-2">
               <i data-lucide="plus-circle" class="w-4 h-4"></i> Ajouter mon premier livre
             </button>
           </div>
@@ -886,7 +886,7 @@
           <input id="new-app-name" type="text" placeholder="Ajouter une app (ex: Snapchat, Twitter...)" class="flex-1 cs-input rounded-xl px-3 py-2 text-xs" />
           <button onclick="addShieldApp()" class="px-3.5 py-2 rounded-xl cs-btn-primary text-xs font-semibold">Ajouter</button>
         </div>
-        <button id="add-app-native" onclick="openAppPicker()" class="hidden w-full py-3 rounded-2xl cs-btn-subtle text-sm font-semibold flex items-center justify-center gap-2 active:scale-98">
+        <button id="add-app-native" onclick="openAppPicker()" class="hidden w-full py-3 rounded-2xl cs-btn-subtle text-sm font-semibold flex items-center justify-center gap-2 active:scale-95">
           <i data-lucide="plus-circle" class="w-4 h-4"></i> Choisir une application installée
         </button>
       </main-tab>
@@ -980,7 +980,7 @@
             </div>
             <input id="gray-intensity-range" type="range" min="10" max="100" step="5" value="80" oninput="onGrayIntensityChange(this.value)" class="w-full cursor-pointer" />
           </div>
-          <button onclick="restoreColors()" class="w-full py-2.5 rounded-xl cs-btn-subtle text-xs font-semibold active:scale-98">
+          <button onclick="restoreColors()" class="w-full py-2.5 rounded-xl cs-btn-subtle text-xs font-semibold active:scale-95">
             Rétablir les couleurs maintenant
           </button>
         </div>
@@ -1244,7 +1244,7 @@
         </div>
         <p class="text-[11px] cs-text-dim">Laisse le total vide si tu ne le connais pas, la progression suivra les pages lues.</p>
       </div>
-      <button onclick="saveBook()" class="w-full py-3 rounded-2xl cs-btn-primary font-bold text-sm active:scale-98">Enregistrer le livre</button>
+      <button onclick="saveBook()" class="w-full py-3 rounded-2xl cs-btn-primary font-bold text-sm active:scale-95">Enregistrer le livre</button>
     </div>
   </div>
 
@@ -1270,7 +1270,7 @@
         </label>
       </div>
       <p id="finish-xp-preview" class="text-xs font-bold cs-text-accent text-center">+0 XP</p>
-      <button onclick="saveFinishedReadingSession()" class="w-full py-3 rounded-2xl cs-btn-primary font-extrabold text-sm active:scale-98">Valider la session</button>
+      <button onclick="saveFinishedReadingSession()" class="w-full py-3 rounded-2xl cs-btn-primary font-extrabold text-sm active:scale-95">Valider la session</button>
     </div>
   </div>
 
@@ -1298,7 +1298,7 @@
           </label>
         </div>
       </div>
-      <button onclick="saveManualSession()" class="w-full py-3 rounded-2xl cs-btn-primary font-extrabold text-sm active:scale-98">Enregistrer</button>
+      <button onclick="saveManualSession()" class="w-full py-3 rounded-2xl cs-btn-primary font-extrabold text-sm active:scale-95">Enregistrer</button>
     </div>
   </div>
 
@@ -1380,7 +1380,7 @@
     </div>
 
     <div class="w-full max-w-xs pb-2">
-      <button id="breath-main-close-btn" onclick="declineGate()" class="w-full py-3.5 rounded-2xl font-bold text-sm shadow-lg active:scale-98" style="background:var(--cs-success);color:#ffffff">
+      <button id="breath-main-close-btn" onclick="declineGate()" class="w-full py-3.5 rounded-2xl font-bold text-sm shadow-lg active:scale-95" style="background:var(--cs-success);color:#ffffff">
         ✋ J'ai fini / Fermer l'appli
       </button>
     </div>
@@ -1416,7 +1416,7 @@
         <input id="morning-clean-toggle" type="checkbox" checked class="w-5 h-5" />
       </div>
 
-      <button onclick="submitMorningReview()" class="w-full py-3 rounded-2xl cs-btn-primary font-extrabold text-sm active:scale-98">Enregistrer le Bilan</button>
+      <button onclick="submitMorningReview()" class="w-full py-3 rounded-2xl cs-btn-primary font-extrabold text-sm active:scale-95">Enregistrer le Bilan</button>
     </div>
   </div>
 
@@ -1452,7 +1452,7 @@
       </div>
 
       <div class="space-y-2">
-        <button onclick="openAndroidSettings('restricted'); closeRestrictedModal();" class="w-full py-3 rounded-2xl cs-btn-primary font-bold text-sm shadow-md active:scale-98 flex items-center justify-center gap-2">
+        <button onclick="openAndroidSettings('restricted'); closeRestrictedModal();" class="w-full py-3 rounded-2xl cs-btn-primary font-bold text-sm shadow-md active:scale-95 flex items-center justify-center gap-2">
           <i data-lucide="external-link" class="w-4 h-4"></i> Ouvrir Infos CosmosShield
         </button>
         <button onclick="closeRestrictedModal()" class="w-full py-2.5 rounded-xl cs-btn-subtle text-xs font-semibold">
