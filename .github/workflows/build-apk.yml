@@ -3,6 +3,14 @@ on:
   push:
   workflow_dispatch:
 
+# Un seul build par branche : les runs obsolètes sont annulés.
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -13,6 +21,28 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # Filet phase 0 : tests de logique + assets livrés synchronisés
+      # avec les sources web. Un échec ici = build rouge, pas d'APK.
+      - name: Tests web et synchronisation des assets
+        run: |
+          cd web
+          npm ci --no-audit --no-fund
+          for t in test-*.mjs; do echo "== $t"; node "$t"; done
+          npm run build
+          cd ..
+          # logo.png est régénéré (redimensionné) par le build : exclu du contrôle.
+          if ! git diff --exit-code -- app/src/main/assets/www ':(exclude)app/src/main/assets/www/logo.png'; then
+            echo "::error::Assets non synchronisés : relance 'npm run build' dans web/ et commit le résultat."
+            exit 1
+          fi
 
       - name: Accept Android SDK licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
@@ -44,3 +74,4 @@ jobs:
         with:
           name: CosmosShield-apk
           path: app/build/outputs/apk/release/*.apk
+          retention-days: 30
