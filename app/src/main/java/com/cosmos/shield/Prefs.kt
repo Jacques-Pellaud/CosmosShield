@@ -13,23 +13,40 @@ object Prefs {
     fun rawConfig(c: Context): String = sp(c).getString("config", "[]") ?: "[]"
     fun saveConfig(c: Context, json: String) { sp(c).edit().putString("config", json).apply() }
 
+    @Volatile private var configCacheRaw: String? = null
+    @Volatile private var configCache: Map<String, ShieldApp> = emptyMap()
+
     fun loadConfig(c: Context): Map<String, ShieldApp> {
+        val raw = rawConfig(c)
+        if (raw == configCacheRaw) return configCache
         val out = LinkedHashMap<String, ShieldApp>()
         try {
-            val arr = JSONArray(rawConfig(c))
+            val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 val pkg = o.getString("pkg")
                 out[pkg] = ShieldApp(pkg, o.optString("name", pkg), o.optBoolean("grayscale", true), o.optBoolean("breathGate", true))
             }
         } catch (e: Exception) { /* config invalide : on ignore */ }
+        configCacheRaw = raw
+        configCache = out
         return out
     }
 
-    private fun sessions(c: Context): JSONObject =
-        try { JSONObject(sp(c).getString("sessions", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+    // Sessions mises en cache : le tick du service ne re-parse plus le JSON.
+    @Volatile private var sessionsCache: JSONObject? = null
 
-    private fun saveSessions(c: Context, s: JSONObject) { sp(c).edit().putString("sessions", s.toString()).apply() }
+    private fun sessions(c: Context): JSONObject {
+        sessionsCache?.let { return it }
+        val parsed = try { JSONObject(sp(c).getString("sessions", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        sessionsCache = parsed
+        return parsed
+    }
+
+    private fun saveSessions(c: Context, s: JSONObject) {
+        sessionsCache = s
+        sp(c).edit().putString("sessions", s.toString()).apply()
+    }
 
     fun startSession(c: Context, pkg: String, mins: Int) {
         val s = sessions(c)
@@ -91,7 +108,29 @@ object Prefs {
     fun sleepGrayscale(c: Context): Boolean = sp(c).getBoolean("sleep_grayscale", true)
     fun setSleepGrayscale(c: Context, v: Boolean) { sp(c).edit().putBoolean("sleep_grayscale", v).apply() }
 
+    private val timeCache = HashMap<String, Pair<Int, Int>>()
+
+    // Pause planifiée du bouclier (phase 5) : échéance epoch ms, 0 = actif.
+    fun shieldPauseUntil(c: Context): Long = sp(c).getLong("shield_pause_until", 0L)
+    fun setShieldPauseUntil(c: Context, until: Long) {
+        sp(c).edit().putLong("shield_pause_until", until).apply()
+    }
+    fun shieldPaused(c: Context): Boolean = shieldPauseUntil(c) > System.currentTimeMillis()
+
+    // Résumé widget poussé par la page (phase 5).
+    fun widgetSummary(c: Context): String = sp(c).getString("widget_summary", "") ?: ""
+    fun setWidgetSummary(c: Context, json: String) {
+        sp(c).edit().putString("widget_summary", json).apply()
+    }
+
     fun parseTime(time: String, defH: Int, defM: Int): Pair<Int, Int> {
+        timeCache[time]?.let { return it }
+        val parsed = parseTimeUncached(time, defH, defM)
+        timeCache[time] = parsed
+        return parsed
+    }
+
+    private fun parseTimeUncached(time: String, defH: Int, defM: Int): Pair<Int, Int> {
         val parts = time.split(":")
         if (parts.size >= 2) {
             val h = parts[0].toIntOrNull() ?: defH

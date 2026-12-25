@@ -1,8 +1,9 @@
 pluginManagement {
     repositories {
+        // AGP vient de google(), Kotlin de mavenCentral() : pas besoin
+        // du portail Gradle (une source de résolution en moins).
         google()
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 dependencyResolutionManagement {

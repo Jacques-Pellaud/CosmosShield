@@ -16,6 +16,9 @@ import android.view.WindowManager
  */
 object GrayscaleOverlay {
     private var overlayView: View? = null
+    // Dernier état appliqué : le service appelle show/hide chaque seconde,
+    // on ne poste sur le thread principal que si quelque chose change.
+    @Volatile private var shownAlpha: Int = -1
     private val handler = Handler(Looper.getMainLooper())
 
     fun canDraw(c: Context): Boolean = Settings.canDrawOverlays(c)
@@ -23,6 +26,8 @@ object GrayscaleOverlay {
     fun show(c: Context, intensity: Int) {
         if (!canDraw(c)) return
         val alpha = (intensity * 2.2).toInt().coerceIn(0, 220)
+        if (alpha == shownAlpha) return
+        shownAlpha = alpha
         handler.post {
             try {
                 if (overlayView != null) {
@@ -52,6 +57,8 @@ object GrayscaleOverlay {
     }
 
     fun hide(c: Context) {
+        if (shownAlpha == -1) return
+        shownAlpha = -1
         handler.post {
             val view = overlayView ?: return@post
             try {
