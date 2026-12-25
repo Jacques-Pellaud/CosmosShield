@@ -1123,6 +1123,15 @@
           </div>
         </div>
 
+        <!-- SAUVEGARDE DES DONNÉES -->
+        <div class="cs-card rounded-2xl p-4 space-y-3">
+          <h3 class="text-sm font-bold flex items-center gap-2" style="color:var(--cs-text)"><i data-lucide="database-backup" class="w-4 h-4 cs-text-accent"></i> Sauvegarde de mes données</h3>
+          <p class="text-xs cs-text-sub leading-relaxed">Tout vit sur ton téléphone. Exporte avant de désinstaller l'app (par exemple pour une mise à jour qui l'exige), puis réimporte après réinstallation : habitudes, historique, livres et couvertures reviennent.</p>
+          <button onclick="exportData()" class="w-full py-2.5 rounded-xl cs-btn-primary text-xs font-bold">Exporter mes données (copier)</button>
+          <textarea id="import-data" rows="3" placeholder="Colle ici une sauvegarde exportée…" class="w-full cs-input rounded-xl px-3 py-2.5 text-xs"></textarea>
+          <button onclick="importData()" class="w-full py-2.5 rounded-xl cs-btn-subtle text-xs font-bold">Importer la sauvegarde collée</button>
+        </div>
+
         <!-- RÉINITIALISATION -->
         <div class="cs-card rounded-2xl p-4 space-y-3" style="border-color:var(--cs-danger-border)">
           <h3 class="text-sm font-bold flex items-center gap-2 cs-text-danger"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> Réinitialisation Usine</h3>
@@ -2696,6 +2705,30 @@
       toast('Bilan enregistré');
     }
 
+    function exportData() {
+      const data = { app: 'CosmosShield', version: 1, exportedAt: new Date().toISOString(), storage: {} };
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key) data.storage[key] = localStorage.getItem(key);
+      }
+      const text = JSON.stringify(data);
+      if (NATIVE) { nb('copyText', text); toast('Sauvegarde copiée : colle-la dans un fichier ou une note'); }
+      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Sauvegarde copiée'));
+      else toast('Copie impossible ici');
+    }
+    function importData() {
+      const raw = document.getElementById('import-data').value.trim();
+      if (!raw) { toast('Colle d\'abord une sauvegarde'); return; }
+      let data;
+      try { data = JSON.parse(raw); } catch (e) { toast('Sauvegarde illisible (JSON invalide)'); return; }
+      if (!data || data.app !== 'CosmosShield' || !data.storage || !data.storage[STORAGE_KEY]) {
+        toast('Ce texte n\'est pas une sauvegarde CosmosShield'); return;
+      }
+      if (!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')) return;
+      Object.keys(data.storage).forEach(key => localStorage.setItem(key, data.storage[key]));
+      toast('Sauvegarde importée, rechargement…');
+      setTimeout(() => location.reload(), 600);
+    }
     function factoryReset() {
       if (confirm('Tout effacer et remettre à zéro ?')) {
         localStorage.removeItem(STORAGE_KEY);
@@ -2818,8 +2851,8 @@
       renderCoverPreview();
       toast('Couverture ajoutée');
     };
-    window.__onCoverError = function () {
-      toast('Photo illisible, réessaie avec une autre image');
+    window.__onCoverError = function (detail) {
+      toast('Photo illisible' + (detail ? ' : ' + String(detail).slice(0, 120) : ', réessaie avec une autre image'));
     };
     // Repli navigateur web : photo recadrée 2:3, réduite à 360x540 JPEG,
     // stockée en data URL locale (quelques dizaines de Ko par livre).

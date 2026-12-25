@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -48,6 +49,7 @@ class MainActivity : Activity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCameraUri: Uri? = null
     private var pendingCameraFile: File? = null
+    private var pendingCameraMediaStore = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -121,11 +123,22 @@ class MainActivity : Activity() {
             val uri: Uri? = when {
                 resultCode != RESULT_OK -> null
                 picked != null -> picked
+                pendingCameraMediaStore -> pendingCameraUri
                 cameraFile != null && cameraFile.exists() && cameraFile.length() > 0 -> pendingCameraUri
                 else -> null
             }
+            if (pendingCameraMediaStore && uri != null && Build.VERSION.SDK_INT >= 29) {
+                try {
+                    contentResolver.update(
+                        uri,
+                        ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) },
+                        null, null
+                    )
+                } catch (e: Exception) { /* la lecture reste possible */ }
+            }
             pendingCameraUri = null
             pendingCameraFile = null
+            pendingCameraMediaStore = false
             if (uri != null) processCover(uri)
             return
         }
@@ -171,6 +184,7 @@ class MainActivity : Activity() {
      */
     private fun processCover(uri: Uri) {
         Thread {
+            var errorDetail: String? = null
             val dataUrl = try {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 contentResolver.openInputStream(uri)?.use {
@@ -216,6 +230,7 @@ class MainActivity : Activity() {
                 scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
                 "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
             } catch (e: Exception) {
+                errorDetail = e.javaClass.simpleName + " " + (e.message ?: "")
                 null
             }
             runOnUiThread {
@@ -224,7 +239,10 @@ class MainActivity : Activity() {
                         "window.__onCoverPicked && window.__onCoverPicked('$dataUrl')", null
                     )
                 } else {
-                    web.evaluateJavascript("window.__onCoverError && window.__onCoverError()", null)
+                    val detail = (errorDetail ?: "inconnue").replace("'", " ").replace("\n", " ")
+                    web.evaluateJavascript(
+                        "window.__onCoverError && window.__onCoverError('$detail')", null
+                    )
                 }
             }
         }.start()
@@ -236,6 +254,33 @@ class MainActivity : Activity() {
      * Retourne null si aucune app photo n'est disponible.
      */
     private fun cameraIntent(): Intent? {
+        // Voie fiable : l'app photo écrit dans la galerie système
+        // (Pictures/CosmosShield), aucune permission requise dès Android 10.
+        if (Build.VERSION.SDK_INT >= 29) {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "cover_" + System.currentTimeMillis() + ".jpg")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/CosmosShield")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val mediaUri = try {
+                contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            } catch (e: Exception) { null }
+            if (mediaUri != null) {
+                val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                    putExtra(MediaStore.EXTRA_OUTPUT, mediaUri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                }
+                if (packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).isNotEmpty()) {
+                    pendingCameraUri = mediaUri
+                    pendingCameraFile = null
+                    pendingCameraMediaStore = true
+                    return intent
+                }
+                contentResolver.delete(mediaUri, null, null)
+            }
+        }
+        pendingCameraMediaStore = false
         val dir = File(cacheDir, "covers").apply { mkdirs() }
         val file = File(dir, "cover_" + System.currentTimeMillis() + ".jpg")
         val uri = Uri.Builder()
